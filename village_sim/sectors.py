@@ -1,0 +1,111 @@
+"""Sector configuration, I/O matrix, and calibration constants."""
+
+SECTORS = {
+    "agriculture":    {"people": 2,  "firms": 1, "productivity": 3000, "base_wage": 4000},
+    "manufacturing":  {"people": 10, "firms": 2, "productivity": 4500, "base_wage": 5200},
+    "retail":         {"people": 30, "firms": 6, "productivity": 3500, "base_wage": 4200},
+    "healthcare":     {"people": 13, "firms": 3, "productivity": 5000, "base_wage": 5800},
+    "education":      {"people": 9,  "firms": 2, "productivity": 4000, "base_wage": 4500},
+    "finance":        {"people": 15, "firms": 3, "productivity": 6000, "base_wage": 6500},
+    "government":     {"people": 15, "firms": 1, "productivity": 3500, "base_wage": 5000},
+    "construction":   {"people": 6,  "firms": 2, "productivity": 5000, "base_wage": 5500},
+}
+
+SECTOR_NAMES = list(SECTORS.keys())
+TOTAL_PEOPLE = sum(s["people"] for s in SECTORS.values())  # 100
+TOTAL_FIRMS = sum(s["firms"] for s in SECTORS.values())    # 20
+INITIAL_UNEMPLOYED = 5
+INITIAL_EMPLOYED = TOTAL_PEOPLE - INITIAL_UNEMPLOYED  # 95
+
+# Input-output matrix: IO_MATRIX[consumer][supplier] = fraction of revenue spent
+# Rows = consumer sector, Cols = supplier sector
+IO_MATRIX = {
+    "agriculture":   {"agriculture": 0,    "manufacturing": 0.10, "retail": 0.02, "healthcare": 0,    "education": 0,    "finance": 0.05, "government": 0.02, "construction": 0.03},
+    "manufacturing": {"agriculture": 0.15, "manufacturing": 0.10, "retail": 0.03, "healthcare": 0,    "education": 0,    "finance": 0.08, "government": 0.02, "construction": 0.05},
+    "retail":        {"agriculture": 0.08, "manufacturing": 0.15, "retail": 0.05, "healthcare": 0,    "education": 0,    "finance": 0.08, "government": 0.02, "construction": 0.02},
+    "healthcare":    {"agriculture": 0.02, "manufacturing": 0.12, "retail": 0.05, "healthcare": 0.05, "education": 0.03, "finance": 0.10, "government": 0.03, "construction": 0.02},
+    "education":     {"agriculture": 0,    "manufacturing": 0.05, "retail": 0.03, "healthcare": 0,    "education": 0.03, "finance": 0.06, "government": 0.05, "construction": 0.03},
+    "finance":       {"agriculture": 0.01, "manufacturing": 0.03, "retail": 0.05, "healthcare": 0,    "education": 0.02, "finance": 0.08, "government": 0.03, "construction": 0.02},
+    "government":    {"agriculture": 0.02, "manufacturing": 0.08, "retail": 0.10, "healthcare": 0.05, "education": 0.08, "finance": 0.08, "government": 0,    "construction": 0.08},
+    "construction":  {"agriculture": 0.03, "manufacturing": 0.25, "retail": 0.03, "healthcare": 0,    "education": 0,    "finance": 0.06, "government": 0.03, "construction": 0.05},
+}
+
+# Consumer spending weights across sectors (how people split their monthly spend)
+CONSUMER_SPENDING_WEIGHTS = {
+    "agriculture":   0.10,
+    "manufacturing": 0.12,
+    "retail":        0.30,
+    "healthcare":    0.15,
+    "education":     0.08,
+    "finance":       0.10,
+    "construction":  0.05,
+    "government":    0.10,
+}
+
+# Tax rates
+INCOME_TAX_RATE = 0.25
+CORPORATE_TAX_RATE = 0.15
+UNEMPLOYMENT_BENEFIT_RATE = 0.40  # fraction of average wage
+UNEMPLOYMENT_BENEFIT_MONTHS = 6
+
+# Price constraints
+PRICE_MIN = 0.5
+PRICE_MAX = 2.0
+PRICE_CHANGE_MAX = 0.01  # ±1% per month
+
+# Hiring/firing thresholds
+HIRE_THRESHOLD = 1.05  # demand > 1.05× capacity
+FIRE_THRESHOLD = 0.85  # demand < 0.85× capacity
+
+# Person constants
+SAVINGS_INTEREST_RATE = 0.003  # 0.3% per month
+RETIREMENT_AGE = 65
+NEW_WORKER_AGE = 22
+DEBT_FLOOR = -1000
+RETRAINING_SKILL_PENALTY = 0.5
+RETRAINING_RECOVERY_RATE = 0.04  # per month
+CONSUMPTION_SAVINGS_FRACTION = 0.05  # can spend up to 5% of savings
+
+# Confidence
+CONFIDENCE_MIN = 0.8
+CONFIDENCE_MAX = 1.2
+CONFIDENCE_MEAN_REVERSION = 0.05
+CONFIDENCE_VOLATILITY = 0.02
+GINI_CONFIDENCE_THRESHOLD = 0.40
+GINI_CONFIDENCE_PENALTY = 0.01
+
+# GDP emergency brake
+GDP_DROP_THRESHOLD = 0.20
+
+# Social stability
+SOCIAL_STABILITY_LOW = 40
+SOCIAL_STABILITY_CRITICAL = 25
+PRODUCTIVITY_PENALTY_LOW = 0.05
+PRODUCTIVITY_PENALTY_CRITICAL = 0.10
+
+# AI shock sectors (knowledge work)
+AI_SHOCK_SECTORS = ["finance", "education", "healthcare"]
+AI_PRODUCTIVITY_BOOST = {
+    "partial": {"finance": 1.8, "education": 1.5, "healthcare": 1.6},
+    "full":    {"finance": 2.0, "education": 1.7, "healthcare": 1.8},
+}
+AI_DISPLACEMENT_RATE = {
+    "partial": 0.30,
+    "full":    0.35,
+}
+AI_NEW_SECTOR_MONTH = 18  # months after shock
+AI_FULL_CAPTURE_RATE = 0.50  # fraction of new sector jobs AI captures in "full"
+
+# Inequality cascade thresholds
+RENT_FRACTION = 0.05  # of avg wage, paid by bottom 50%
+HEALTH_PENALTY_UNEMPLOYED = 0.02  # per month after 6 months
+HEALTH_PENALTY_LOW_INCOME = 0.01
+SMALL_FIRM_THRESHOLD = 0.6  # below 0.6× sector avg productivity → losing share
+SMALL_FIRM_REVENUE_LOSS = 0.05
+
+# Policy intervention thresholds
+POLICY_UNEMPLOYMENT_TRIGGER = 0.12
+POLICY_TRIGGER_MONTHS = 6
+UBI_AMOUNT = 1500
+UBI_SURTAX = 0.10
+WEALTH_TAX_GINI_TRIGGER = 0.50

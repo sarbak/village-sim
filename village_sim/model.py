@@ -1,0 +1,327 @@
+"""VillageEconomy Mesa Model — step orchestration and AI shock."""
+
+import mesa
+import numpy as np
+
+from . import sectors as S
+from .agents import Person, Firm, Government
+from . import metrics
+
+
+class VillageEconomy(mesa.Model):
+    """Agent-based village economy simulation."""
+
+    def __init__(self, seed=None, ai_shock_year=None, ai_scenario=None):
+        super().__init__(seed=seed)
+        self.month = 0
+        self.income_tax_rate = S.INCOME_TAX_RATE
+        self.confidence = 1.0
+
+        # AI shock config
+        self.ai_shock_year = ai_shock_year
+        self.ai_scenario = ai_scenario
+        self.ai_shock_applied = False
+        self.post_shock_month = 0
+        self.ai_new_sector_created = False
+
+        # Tracking
+        self.gdp_history = []
+        self.unemployment_history = []
+        self.inflation_history = []
+        self.gini_history = []
+        self.wage_history = []
+        self.price_index_history = []
+        self.social_stability_history = []
+        self.b2b_volume_history = []
+        self.sector_output_history = []
+        self.savings_rate_history = []
+        self.confidence_history = []
+        self.gdp_peak = 0
+        self.gdp_emergency_brake = False
+
+        # Create agents
+        self._create_agents()
+
+        # Initial metrics
+        self.avg_wage = metrics.compute_avg_wage(self)
+        self.unemployment_rate = S.INITIAL_UNEMPLOYED / S.TOTAL_PEOPLE
+        self.inflation_rate = 0
+        self.gini = 0.30
+        self.social_stability_index = 80
+
+    def _create_agents(self):
+        """Initialize all persons, firms, and government."""
+        self.people = []
+        self.firms = []
+        self.firms_by_sector = {}
+
+        # Create firms
+        for sector_name, cfg in S.SECTORS.items():
+            sector_firms = []
+            for i in range(cfg["firms"]):
+                firm = Firm(self, sector_name, firm_index=i)
+                sector_firms.append(firm)
+                self.firms.append(firm)
+            self.firms_by_sector[sector_name] = sector_firms
+
+        # Create people and assign to firms
+        people_to_create = []
+        for sector_name, cfg in S.SECTORS.items():
+            for _ in range(cfg["people"]):
+                people_to_create.append(sector_name)
+
+        # Shuffle and designate some as unemployed
+        self.random.shuffle(people_to_create)
+        unemployed_indices = set(self.random.sample(range(len(people_to_create)), S.INITIAL_UNEMPLOYED))
+
+        for idx, sector_name in enumerate(people_to_create):
+            employed = idx not in unemployed_indices
+            person = Person(self, sector=sector_name, employed=employed)
+            self.people.append(person)
+
+            if employed:
+                # Assign to a firm in the sector
+                sector_firms = self.firms_by_sector[sector_name]
+                # Round-robin assignment
+                firm = min(sector_firms, key=lambda f: len(f.employees))
+                person.employer = firm
+                person.wage = firm.wage
+                firm.employees.append(person)
+
+        # Create government
+        self.government = Government(self)
+
+    @property
+    def avg_wage(self):
+        return self._avg_wage
+
+    @avg_wage.setter
+    def avg_wage(self, value):
+        self._avg_wage = value
+
+    def step(self):
+        """Execute one month of simulation."""
+        self.month += 1
+
+        # Update confidence (mean-reverting random walk)
+        self._update_confidence()
+
+        # 1. People receive income and consume → seeds firm revenue
+        for person in self.people:
+            person.step()
+
+        # 2. Firms process revenue, produce, pay costs, hire/fire
+        for firm in self.firms:
+            firm.step()
+
+        # 3. Government step
+        self.government.step()
+
+        # Compute metrics
+        self._update_metrics()
+
+        # Check for AI shock trigger
+        if (self.ai_shock_year and not self.ai_shock_applied
+                and self.month >= self.ai_shock_year * 12):
+            self.apply_ai_shock(self.ai_scenario)
+
+        # Post-shock evolution
+        if self.ai_shock_applied:
+            self.post_shock_month += 1
+            self._post_shock_step()
+
+    def _update_confidence(self):
+        # Mean-reverting random walk
+        shock = self.random.gauss(0, S.CONFIDENCE_VOLATILITY)
+        reversion = S.CONFIDENCE_MEAN_REVERSION * (1.0 - self.confidence)
+        self.confidence += reversion + shock
+
+        # Gini penalty
+        if self.gini > S.GINI_CONFIDENCE_THRESHOLD:
+            self.confidence -= S.GINI_CONFIDENCE_PENALTY
+
+        self.confidence = np.clip(self.confidence, S.CONFIDENCE_MIN, S.CONFIDENCE_MAX)
+
+    def _update_metrics(self):
+        gdp = metrics.compute_gdp(self)
+        self.gdp_history.append(gdp)
+        self.gdp_peak = max(self.gdp_peak, gdp)
+
+        # GDP emergency brake
+        if gdp < self.gdp_peak * (1 - S.GDP_DROP_THRESHOLD):
+            self.gdp_emergency_brake = True
+        else:
+            self.gdp_emergency_brake = False
+
+        self.unemployment_rate = metrics.compute_unemployment_rate(self)
+        self.unemployment_history.append(self.unemployment_rate)
+
+        price_idx = np.mean([f.price_level for f in self.firms])
+        self.price_index_history.append(price_idx)
+        self.inflation_rate = metrics.compute_inflation(self)
+        self.inflation_history.append(self.inflation_rate)
+
+        self.gini = metrics.compute_gini(self)
+        self.gini_history.append(self.gini)
+
+        self.avg_wage = metrics.compute_avg_wage(self)
+        self.wage_history.append(self.avg_wage)
+
+        self.social_stability_index = metrics.compute_social_stability(self)
+        self.social_stability_history.append(self.social_stability_index)
+
+        b2b = metrics.compute_b2b_volume(self)
+        self.b2b_volume_history.append(b2b)
+
+        self.sector_output_history.append(metrics.compute_sector_output(self))
+        self.savings_rate_history.append(metrics.compute_savings_rate(self))
+        self.confidence_history.append(self.confidence)
+
+    def apply_ai_shock(self, scenario):
+        """Apply AI automation shock to knowledge-work sectors."""
+        self.ai_shock_applied = True
+        self.ai_scenario = scenario
+        self.post_shock_month = 0
+
+        boosts = S.AI_PRODUCTIVITY_BOOST[scenario]
+        displacement = S.AI_DISPLACEMENT_RATE[scenario]
+
+        for sector_name in S.AI_SHOCK_SECTORS:
+            firms = self.firms_by_sector.get(sector_name, [])
+            for firm in firms:
+                firm.productivity *= boosts[sector_name]
+                firm.ai_boosted = True
+
+                # Displace workers
+                n_to_fire = int(len(firm.employees) * displacement)
+                for _ in range(n_to_fire):
+                    if firm.employees:
+                        emp = firm.employees[-1]
+                        emp.employed = False
+                        emp.employer = None
+                        emp.sector_skill = S.RETRAINING_SKILL_PENALTY
+                        firm.employees.remove(emp)
+
+    def _post_shock_step(self):
+        """Handle post-shock dynamics each month."""
+        # New AI/Tech Services sector at month 18
+        if self.post_shock_month >= S.AI_NEW_SECTOR_MONTH and not self.ai_new_sector_created:
+            self._create_ai_sector()
+
+        # In full scenario: AI captures new hiring
+        if self.ai_scenario == "full" and self.ai_new_sector_created:
+            ai_firms = self.firms_by_sector.get("ai_tech", [])
+            for firm in ai_firms:
+                if firm.wants_to_hire and self.random.random() < S.AI_FULL_CAPTURE_RATE:
+                    firm.wants_to_hire = False  # AI fills the role, no human hired
+
+    def _create_ai_sector(self):
+        """Spawn new AI/Tech Services sector."""
+        self.ai_new_sector_created = True
+        S.SECTORS["ai_tech"] = {
+            "people": 0, "firms": 2,
+            "productivity": 7000, "base_wage": 6000
+        }
+        S.SECTOR_NAMES.append("ai_tech")
+        S.CONSUMER_SPENDING_WEIGHTS["ai_tech"] = 0.05
+        # Slightly reduce other weights to keep sum ~1
+        for k in S.CONSUMER_SPENDING_WEIGHTS:
+            if k != "ai_tech":
+                S.CONSUMER_SPENDING_WEIGHTS[k] *= 0.95
+
+        # I/O: AI tech sells to all sectors
+        S.IO_MATRIX["ai_tech"] = {s: 0.02 for s in S.SECTOR_NAMES}
+        S.IO_MATRIX["ai_tech"]["ai_tech"] = 0.05
+        for s in S.SECTOR_NAMES:
+            if s != "ai_tech":
+                S.IO_MATRIX[s]["ai_tech"] = 0.05
+
+        # Create firms
+        ai_firms = []
+        for i in range(2):
+            firm = Firm(self, "ai_tech", firm_index=i)
+            firm.productivity = 7000
+            firm.ai_boosted = True
+            ai_firms.append(firm)
+            self.firms.append(firm)
+        self.firms_by_sector["ai_tech"] = ai_firms
+
+    def get_annual_summary(self, year):
+        """Return dict summarizing the year's metrics."""
+        start = (year - 1) * 12
+        end = year * 12
+        if end > len(self.gdp_history):
+            end = len(self.gdp_history)
+        if start >= end:
+            return None
+
+        gdp_slice = self.gdp_history[start:end]
+        unemp_slice = self.unemployment_history[start:end]
+        infl_slice = self.inflation_history[start:end]
+        gini_slice = self.gini_history[start:end]
+        wage_slice = self.wage_history[start:end]
+        ss_slice = self.social_stability_history[start:end]
+
+        return {
+            "year": year,
+            "avg_gdp": np.mean(gdp_slice),
+            "avg_unemployment": np.mean(unemp_slice),
+            "avg_inflation": np.mean(infl_slice),
+            "avg_gini": np.mean(gini_slice),
+            "avg_wage": np.mean(wage_slice),
+            "avg_social_stability": np.mean(ss_slice),
+            "end_gdp": gdp_slice[-1],
+            "end_unemployment": unemp_slice[-1],
+            "end_gini": gini_slice[-1],
+        }
+
+    def get_monthly_dataframe(self):
+        """Return pandas DataFrame of monthly metrics."""
+        import pandas as pd
+        n = len(self.gdp_history)
+        data = {
+            "month": list(range(1, n + 1)),
+            "gdp": self.gdp_history,
+            "unemployment": self.unemployment_history,
+            "inflation": self.inflation_history,
+            "gini": self.gini_history,
+            "avg_wage": self.wage_history,
+            "social_stability": self.social_stability_history,
+            "b2b_volume": self.b2b_volume_history,
+            "savings_rate": self.savings_rate_history,
+            "confidence": self.confidence_history,
+        }
+        return pd.DataFrame(data)
+
+    def get_agent_dataframe(self):
+        """Return pandas DataFrame of agent-level data at current state."""
+        import pandas as pd
+        rows = []
+        for p in self.people:
+            rows.append({
+                "agent_id": p.unique_id,
+                "type": "person",
+                "sector": p.sector,
+                "employed": p.employed,
+                "wage": p.wage,
+                "savings": p.savings,
+                "age": p.age,
+                "skill": p.sector_skill,
+                "months_unemployed": p.months_unemployed,
+                "health_penalty": p.health_penalty,
+                "income": p.income_this_month,
+                "consumption": p.consumption_this_month,
+            })
+        for f in self.firms:
+            rows.append({
+                "agent_id": f.unique_id,
+                "type": "firm",
+                "sector": f.sector,
+                "employees": len(f.employees),
+                "revenue": f.total_revenue,
+                "cash": f.cash,
+                "price_level": f.price_level,
+                "productivity": f.productivity,
+                "ai_boosted": f.ai_boosted,
+            })
+        return pd.DataFrame(rows)
