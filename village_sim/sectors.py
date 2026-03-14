@@ -1,15 +1,18 @@
 """Sector configuration, I/O matrix, and calibration constants."""
 
 SECTORS = {
-    "agriculture":    {"people": 2,  "firms": 1, "productivity": 3000, "base_wage": 4000},
-    "manufacturing":  {"people": 10, "firms": 2, "productivity": 4500, "base_wage": 5200},
-    "retail":         {"people": 30, "firms": 6, "productivity": 3500, "base_wage": 4200},
-    "healthcare":     {"people": 13, "firms": 3, "productivity": 5000, "base_wage": 5800},
-    "education":      {"people": 9,  "firms": 2, "productivity": 4000, "base_wage": 4500},
-    "finance":        {"people": 15, "firms": 3, "productivity": 6000, "base_wage": 6500},
-    "government":     {"people": 15, "firms": 1, "productivity": 3500, "base_wage": 5000},
-    "construction":   {"people": 6,  "firms": 2, "productivity": 5000, "base_wage": 5500},
+    "agriculture":    {"people": 7,  "firms": 1, "productivity": 3000, "base_wage": 4000},
+    "manufacturing":  {"people": 14, "firms": 2, "productivity": 4500, "base_wage": 5200},
+    "retail":         {"people": 35, "firms": 6, "productivity": 3500, "base_wage": 4200},
+    "healthcare":     {"people": 10, "firms": 3, "productivity": 4000, "base_wage": 5800},
+    "education":      {"people": 7,  "firms": 2, "productivity": 3200, "base_wage": 4500},
+    "finance":        {"people": 8,  "firms": 3, "productivity": 3500, "base_wage": 6500},
+    "government":     {"people": 14, "firms": 1, "productivity": 3500, "base_wage": 5000},
+    "construction":   {"people": 5,  "firms": 2, "productivity": 4000, "base_wage": 5500},
 }
+# Allocations calibrated so initial demand/capacity ≈ 1.0 for each sector.
+# Finance/healthcare had 2x more workers than demand supported, causing
+# immediate mass layoffs once grace period ended.
 
 SECTOR_NAMES = list(SECTORS.keys())
 TOTAL_PEOPLE = sum(s["people"] for s in SECTORS.values())  # 100

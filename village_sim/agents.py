@@ -249,6 +249,7 @@ class Firm(mesa.Agent):
         self.revenue_history = []
         self.demand_history = []  # 3-month rolling demand/capacity ratio
         self.ai_boosted = False
+        self.last_fire_month = -99  # cooldown: min 3 months between firings
         # Max employees: 2x the initial people-per-firm ratio for this sector
         self.max_employees = max(5, cfg["people"] * 2 // max(1, cfg["firms"]))
 
@@ -371,9 +372,12 @@ class Firm(mesa.Agent):
 
         if smoothed_ratio > S.HIRE_THRESHOLD and self.cash > self.wage * 3 and len(self.employees) < self.max_employees:
             self.wants_to_hire = True
-        elif smoothed_ratio < S.FIRE_THRESHOLD and len(self.employees) > 1 and self.model.month > 6:
-            # Fire 1 person max (grace period for first 6 months)
-            self._fire_one()
+        elif smoothed_ratio < S.FIRE_THRESHOLD and len(self.employees) > 1 and self.model.month > 12:
+            # Only fire if firm is losing money AND cooldown has elapsed (quarterly)
+            if self.cash < self.wage * len(self.employees) * 2:
+                if self.model.month - self.last_fire_month >= 3:
+                    self._fire_one()
+                    self.last_fire_month = self.model.month
 
     def _fire_one(self):
         if not self.employees:
