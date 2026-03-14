@@ -34,6 +34,9 @@ class VillageEconomy(mesa.Model):
         self.social_stability_history = []
         self.b2b_volume_history = []
         self.sector_output_history = []
+        self.sector_employment_history = []
+        self.sector_productivity_history = []
+        self.sector_wage_history = []
         self.savings_rate_history = []
         self.confidence_history = []
         self.gdp_peak = 0
@@ -120,15 +123,16 @@ class VillageEconomy(mesa.Model):
         # Compute metrics
         self._update_metrics()
 
-        # Check for AI shock trigger
+        # Gradual AI automation
         if (self.ai_shock_year and not self.ai_shock_applied
                 and self.month >= self.ai_shock_year * 12):
-            self.apply_ai_shock(self.ai_scenario)
+            self.ai_shock_applied = True
+            self.ai_scenario = self.ai_scenario
+            self.post_shock_month = 0
 
-        # Post-shock evolution
         if self.ai_shock_applied:
             self.post_shock_month += 1
-            self._post_shock_step()
+            self._gradual_ai_step()
 
     def _update_confidence(self):
         # Mean-reverting random walk
@@ -174,46 +178,79 @@ class VillageEconomy(mesa.Model):
         self.b2b_volume_history.append(b2b)
 
         self.sector_output_history.append(metrics.compute_sector_output(self))
+        self.sector_employment_history.append(metrics.compute_sector_employment(self))
+        self.sector_productivity_history.append(metrics.compute_sector_productivity(self))
+        self.sector_wage_history.append(metrics.compute_avg_wage_by_sector(self))
         self.savings_rate_history.append(metrics.compute_savings_rate(self))
         self.confidence_history.append(self.confidence)
 
-    def apply_ai_shock(self, scenario):
-        """Apply AI automation shock to knowledge-work sectors."""
-        self.ai_shock_applied = True
-        self.ai_scenario = scenario
-        self.post_shock_month = 0
+    def _ai_adoption_curve(self, months_elapsed, midpoint, steepness):
+        """S-curve (logistic) adoption: returns 0→1 over time."""
+        return 1.0 / (1.0 + np.exp(-steepness * (months_elapsed - midpoint)))
 
-        boosts = S.AI_PRODUCTIVITY_BOOST[scenario]
-        displacement = S.AI_DISPLACEMENT_RATE[scenario]
+    def _gradual_ai_step(self):
+        """Apply gradual AI automation each month using S-curve adoption."""
+        profiles = S.AI_SECTOR_PROFILES.get(self.ai_scenario, {})
+        t = self.post_shock_month
 
-        for sector_name in S.AI_SHOCK_SECTORS:
+        for sector_name, profile in profiles.items():
+            adoption = self._ai_adoption_curve(
+                t, profile["midpoint"], profile["steepness"]
+            )
             firms = self.firms_by_sector.get(sector_name, [])
-            for firm in firms:
-                firm.productivity *= boosts[sector_name]
-                firm.ai_boosted = True
+            if not firms:
+                continue
 
-                # Displace workers
-                n_to_fire = int(len(firm.employees) * displacement)
-                for _ in range(n_to_fire):
-                    if firm.employees:
+            # Gradual productivity boost: base + adoption * (max_boost - 1)
+            target_prod = S.SECTORS[sector_name]["productivity"] * (
+                1.0 + adoption * (profile["max_boost"] - 1.0)
+            )
+            for firm in firms:
+                # Smoothly ramp productivity toward target
+                firm.productivity += (target_prod - firm.productivity) * 0.1
+                if adoption > 0.1:
+                    firm.ai_boosted = True
+
+            # Gradual displacement: each month, probabilistically displace
+            # workers based on the *change* in adoption (derivative of S-curve)
+            # This creates a wave of layoffs peaking around the midpoint
+            if t > 1:
+                prev_adoption = self._ai_adoption_curve(
+                    t - 1, profile["midpoint"], profile["steepness"]
+                )
+                delta_adoption = adoption - prev_adoption
+                target_displaced = profile["max_displacement"] * delta_adoption
+
+                for firm in firms:
+                    if not firm.employees:
+                        continue
+                    # Expected layoffs this month from this firm
+                    n_to_fire = target_displaced * len(firm.employees)
+                    # Probabilistic: fire 1 if random < fractional part, plus integer part
+                    actual_fires = int(n_to_fire)
+                    if self.random.random() < (n_to_fire - actual_fires):
+                        actual_fires += 1
+                    actual_fires = min(actual_fires, max(0, len(firm.employees) - 1))
+
+                    for _ in range(actual_fires):
+                        if len(firm.employees) <= 1:
+                            break
                         emp = firm.employees[-1]
                         emp.employed = False
                         emp.employer = None
                         emp.sector_skill = S.RETRAINING_SKILL_PENALTY
                         firm.employees.remove(emp)
 
-    def _post_shock_step(self):
-        """Handle post-shock dynamics each month."""
-        # New AI/Tech Services sector at month 18
-        if self.post_shock_month >= S.AI_NEW_SECTOR_MONTH and not self.ai_new_sector_created:
+        # New AI/Tech Services sector spawns at month 18
+        if t >= S.AI_NEW_SECTOR_MONTH and not self.ai_new_sector_created:
             self._create_ai_sector()
 
-        # In full scenario: AI captures new hiring
+        # In full scenario: AI captures new hiring in AI sector
         if self.ai_scenario == "full" and self.ai_new_sector_created:
             ai_firms = self.firms_by_sector.get("ai_tech", [])
             for firm in ai_firms:
                 if firm.wants_to_hire and self.random.random() < S.AI_FULL_CAPTURE_RATE:
-                    firm.wants_to_hire = False  # AI fills the role, no human hired
+                    firm.wants_to_hire = False
 
     def _create_ai_sector(self):
         """Spawn new AI/Tech Services sector."""

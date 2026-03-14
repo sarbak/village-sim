@@ -75,6 +75,25 @@ def compute_avg_wage_by_sector(model):
     return wages
 
 
+def compute_sector_employment(model):
+    """Employment count per sector."""
+    emp = {}
+    for sector in model.firms_by_sector:
+        emp[sector] = sum(1 for p in model.people if p.employed and p.sector == sector)
+    return emp
+
+
+def compute_sector_productivity(model):
+    """Average productivity per sector."""
+    prod = {}
+    for sector, firms in model.firms_by_sector.items():
+        if firms:
+            prod[sector] = np.mean([f.productivity for f in firms])
+        else:
+            prod[sector] = 0
+    return prod
+
+
 def compute_savings_rate(model):
     """Average savings as fraction of income."""
     total_income = sum(p.income_this_month for p in model.people)

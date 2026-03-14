@@ -83,17 +83,27 @@ SOCIAL_STABILITY_CRITICAL = 25
 PRODUCTIVITY_PENALTY_LOW = 0.05
 PRODUCTIVITY_PENALTY_CRITICAL = 0.10
 
-# AI shock sectors (knowledge work)
-AI_SHOCK_SECTORS = ["finance", "education", "healthcare"]
-AI_PRODUCTIVITY_BOOST = {
-    "partial": {"finance": 1.8, "education": 1.5, "healthcare": 1.6},
-    "full":    {"finance": 2.0, "education": 1.7, "healthcare": 1.8},
+# AI automation — gradual S-curve adoption
+# Each sector has: (max_productivity_boost, max_displacement, adoption_midpoint_months, adoption_steepness)
+# midpoint = months after shock start when adoption hits 50%
+# steepness = how sharp the S-curve is (higher = faster transition)
+AI_SECTOR_PROFILES = {
+    "partial": {
+        "finance":    {"max_boost": 1.8, "max_displacement": 0.30, "midpoint": 12, "steepness": 0.15},
+        "education":  {"max_boost": 1.5, "max_displacement": 0.25, "midpoint": 18, "steepness": 0.12},
+        "healthcare": {"max_boost": 1.6, "max_displacement": 0.20, "midpoint": 24, "steepness": 0.10},
+        "retail":     {"max_boost": 1.3, "max_displacement": 0.15, "midpoint": 30, "steepness": 0.08},
+        "manufacturing": {"max_boost": 1.2, "max_displacement": 0.10, "midpoint": 36, "steepness": 0.08},
+    },
+    "full": {
+        "finance":    {"max_boost": 2.0, "max_displacement": 0.40, "midpoint": 10, "steepness": 0.18},
+        "education":  {"max_boost": 1.7, "max_displacement": 0.35, "midpoint": 14, "steepness": 0.15},
+        "healthcare": {"max_boost": 1.8, "max_displacement": 0.30, "midpoint": 20, "steepness": 0.12},
+        "retail":     {"max_boost": 1.5, "max_displacement": 0.25, "midpoint": 24, "steepness": 0.10},
+        "manufacturing": {"max_boost": 1.4, "max_displacement": 0.20, "midpoint": 30, "steepness": 0.10},
+    },
 }
-AI_DISPLACEMENT_RATE = {
-    "partial": 0.30,
-    "full":    0.35,
-}
-AI_NEW_SECTOR_MONTH = 18  # months after shock
+AI_NEW_SECTOR_MONTH = 18  # months after shock start when AI/Tech sector spawns
 AI_FULL_CAPTURE_RATE = 0.50  # fraction of new sector jobs AI captures in "full"
 
 # Inequality cascade thresholds
