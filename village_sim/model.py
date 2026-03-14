@@ -362,3 +362,28 @@ class VillageEconomy(mesa.Model):
                 "ai_boosted": f.ai_boosted,
             })
         return pd.DataFrame(rows)
+
+    def get_person_histories(self):
+        """Return list of person summaries with columnar histories (compact)."""
+        people = []
+        for p in self.people:
+            if not p.history:
+                continue
+            # Columnar format: arrays instead of objects-per-month
+            h = p.history
+            people.append({
+                "id": p.unique_id,
+                "initial_sector": p.initial_sector,
+                "initial_age": int(h[0]["age"]),
+                "wage_multiplier": round(p.wage_multiplier, 2),
+                "h": {
+                    "sector": [r["sector"] for r in h],
+                    "employed": [r["employed"] for r in h],
+                    "wage": [int(r["wage"]) for r in h],
+                    "income": [int(r["income"]) for r in h],
+                    "savings": [int(r["savings"]) for r in h],
+                    "skill": [round(r["skill"], 2) for r in h],
+                    "health": [round(r["health"], 2) for r in h],
+                },
+            })
+        return people

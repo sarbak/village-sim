@@ -27,6 +27,8 @@ class Person(mesa.Agent):
         self.health_penalty = 0  # accumulated health drag on productivity
         self.months_in_sector = 120  # assume established at start
         self.retraining_bonus = 0  # government subsidy
+        self.initial_sector = sector
+        self.history = []  # populated each step
 
     @property
     def effective_productivity(self):
@@ -47,6 +49,21 @@ class Person(mesa.Agent):
         self._job_search()
         self._health_update()
         self._age_step()
+        self._record_history()
+
+    def _record_history(self):
+        self.history.append({
+            "month": self.model.month,
+            "age": round(self.age, 1),
+            "sector": self.sector,
+            "employed": self.employed,
+            "wage": round(self.wage, 0),
+            "income": round(self.income_this_month, 0),
+            "savings": round(self.savings, 0),
+            "skill": round(self.sector_skill, 2),
+            "health": round(self.health_penalty, 2),
+            "consumption": round(self.consumption_this_month, 0),
+        })
 
     def _receive_income(self):
         gov = self.model.government
