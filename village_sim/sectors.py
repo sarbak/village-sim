@@ -141,13 +141,6 @@ AI_NEW_SECTOR_MONTH = 18  # months after shock start when AI/Tech sector spawns
 AI_FULL_CAPTURE_RATE = 0.50  # fraction of new sector jobs AI captures in "full"
 AI_CAPABILITY_GROWTH_RATE = 0.10  # 10% per year compounding capability growth
 
-# Inequality cascade thresholds
-RENT_FRACTION = 0.05  # of avg wage, paid by bottom 50%
-HEALTH_PENALTY_UNEMPLOYED = 0.02  # per month after 6 months
-HEALTH_PENALTY_LOW_INCOME = 0.01
-SMALL_FIRM_THRESHOLD = 0.6  # below 0.6× sector avg productivity → losing share
-SMALL_FIRM_REVENUE_LOSS = 0.05
-
 # Policy intervention thresholds
 POLICY_UNEMPLOYMENT_TRIGGER = 0.12
 POLICY_TRIGGER_MONTHS = 6

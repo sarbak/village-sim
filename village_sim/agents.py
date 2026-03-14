@@ -24,7 +24,6 @@ class Person(mesa.Agent):
         self.months_unemployed = 0
         self.income_this_month = 0
         self.consumption_this_month = 0
-        self.health_penalty = 0  # accumulated health drag on productivity
         self.months_in_sector = 120  # assume established at start
         self.tenure_months = 120  # tenure at current employer
         self.retraining_bonus = 0  # government subsidy
@@ -33,8 +32,7 @@ class Person(mesa.Agent):
 
     @property
     def effective_productivity(self):
-        base = self.sector_skill * (1.0 - self.health_penalty)
-        return max(0.1, base)
+        return max(0.1, self.sector_skill)
 
     @property
     def propensity_to_consume(self):
@@ -48,7 +46,6 @@ class Person(mesa.Agent):
         self._consume()
         self._save()
         self._job_search()
-        self._health_update()
         self._age_step()
         self._record_history()
 
@@ -62,7 +59,7 @@ class Person(mesa.Agent):
             "income": round(self.income_this_month, 0),
             "savings": round(self.savings, 0),
             "skill": round(self.sector_skill, 2),
-            "health": round(self.health_penalty, 2),
+            "health": 0,
             "consumption": round(self.consumption_this_month, 0),
         })
 
@@ -109,10 +106,8 @@ class Person(mesa.Agent):
         self.consumption_this_month = budget
 
         # Income-elastic spending weights (Engel's law)
-        # Adjust base weights by income ratio: weight *= (income_ratio ^ (elasticity - 1))
-        # Higher income → more on luxuries (elasticity > 1), less on necessities (< 1)
         avg_wage = max(1, self.model.avg_wage)
-        income_ratio = max(0.2, self.income_this_month / avg_wage)  # clamp to avoid zeroes
+        income_ratio = max(0.2, self.income_this_month / avg_wage)
 
         adjusted = {}
         for sector_name, base_weight in S.CONSUMER_SPENDING_WEIGHTS.items():
@@ -130,14 +125,12 @@ class Person(mesa.Agent):
             amount = budget * weight
             firms_in_sector = self.model.firms_by_sector.get(sector_name, [])
             if firms_in_sector:
-                # Distribute proportionally by firm size (employee count)
                 total_emp = sum(len(f.employees) for f in firms_in_sector)
                 if total_emp > 0:
                     for firm in firms_in_sector:
                         share = len(firm.employees) / total_emp
                         firm.consumer_revenue += amount * share
                 else:
-                    # distribute equally if no employees
                     per_firm = amount / len(firms_in_sector)
                     for firm in firms_in_sector:
                         firm.consumer_revenue += per_firm
@@ -145,29 +138,13 @@ class Person(mesa.Agent):
         self.savings -= self.consumption_this_month
 
     def _save(self):
-        remaining = self.income_this_month - self.consumption_this_month
-        self.savings += remaining
+        # Income was not yet added; consumption was already subtracted in _consume()
+        self.savings += self.income_this_month
         # Interest on positive savings
         if self.savings > 0:
             self.savings *= (1 + S.SAVINGS_INTEREST_RATE)
         # Debt floor
         self.savings = max(self.savings, S.DEBT_FLOOR)
-
-        # Rent transfer (inequality cascade): bottom 50% pay rent to top 20%
-        if self.model.ai_scenario and self.model.post_shock_month > 0:
-            sorted_people = sorted(self.model.people, key=lambda p: p.savings)
-            n = len(sorted_people)
-            bottom_half = sorted_people[:n // 2]
-            if self in bottom_half:
-                rent = self.model.avg_wage * S.RENT_FRACTION
-                self.savings -= rent
-                self.savings = max(self.savings, S.DEBT_FLOOR)
-                # Rent goes to top 20%
-                top_20 = sorted_people[int(n * 0.8):]
-                if top_20:
-                    per_person = rent / len(top_20)
-                    for p in top_20:
-                        p.savings += per_person
 
     def _job_search(self):
         if self.employed:
@@ -199,14 +176,14 @@ class Person(mesa.Agent):
 
         chosen = self.model.random.choices(available_jobs, weights=weights, k=1)[0]
 
-        # Switch sectors → retraining penalty
+        # Switch sectors -> retraining penalty
         if chosen.sector != self.sector:
             self.sector_skill = S.RETRAINING_SKILL_PENALTY
             self.months_in_sector = 0
-            self.tenure_months = 0  # reset tenure on sector switch
+            self.tenure_months = 0
             self.sector = chosen.sector
         else:
-            self.tenure_months = 0  # reset tenure at new employer
+            self.tenure_months = 0
 
         self.employed = True
         self.employer = chosen
@@ -214,41 +191,17 @@ class Person(mesa.Agent):
         chosen.employees.append(self)
         chosen.wants_to_hire = False
 
-    def _health_update(self):
-        if not self.model.ai_scenario or self.model.post_shock_month <= 0:
-            return
-        # Unemployed > 6 months: health penalty
-        if not self.employed and self.months_unemployed > 6:
-            self.health_penalty = min(0.5, self.health_penalty + S.HEALTH_PENALTY_UNEMPLOYED)
-        # Bottom 20% income while employed: stress penalty
-        elif self.employed:
-            sorted_by_income = sorted(self.model.people, key=lambda p: p.income_this_month)
-            n = len(sorted_by_income)
-            bottom_20 = sorted_by_income[:n // 5]
-            if self in bottom_20:
-                self.health_penalty = min(0.3, self.health_penalty + S.HEALTH_PENALTY_LOW_INCOME)
-        # Slow recovery when employed and not in bottom 20%
-        if self.employed and self.health_penalty > 0:
-            self.health_penalty = max(0, self.health_penalty - 0.005)
-
     def _age_step(self):
         self.age += 1 / 12  # monthly step
         # Tenure tracking
         if self.employed:
             self.tenure_months += 1
-            # Tenure-based wage growth: +0.5% per year of tenure (~0.042%/month)
+            # Tenure-based wage growth: +0.5% per year of tenure
             if self.tenure_months % 12 == 0 and self.employer:
                 self.wage *= 1.005
         # Retraining: skill recovery
         if self.sector_skill < 1.0:
             recovery = S.RETRAINING_RECOVERY_RATE + self.retraining_bonus
-            # Wealth-based retraining speed (post-shock inequality cascade)
-            if self.model.ai_scenario and self.model.post_shock_month > 0:
-                sorted_by_savings = sorted(self.model.people, key=lambda p: p.savings)
-                n = len(sorted_by_savings)
-                top_30 = sorted_by_savings[int(n * 0.7):]
-                if self in top_30:
-                    recovery *= 2.0  # can afford better retraining
             self.sector_skill = min(1.0, self.sector_skill + recovery)
 
         if self.age >= S.RETIREMENT_AGE:
@@ -260,7 +213,6 @@ class Person(mesa.Agent):
         # Replace with new worker
         self.age = S.NEW_WORKER_AGE
         self.savings = self.model.random.uniform(500, 2000)
-        self.health_penalty = 0
         self.sector_skill = 0.7  # new worker, not fully skilled
         self.wage_multiplier = self.model.random.lognormvariate(0, 0.35)
         self.months_in_sector = 0
@@ -297,7 +249,8 @@ class Firm(mesa.Agent):
         self.revenue_history = []
         self.demand_history = []  # 3-month rolling demand/capacity ratio
         self.ai_boosted = False
-        self.demand_bonus = 1.0
+        # Max employees: 2x the initial people-per-firm ratio for this sector
+        self.max_employees = max(5, cfg["people"] * 2 // max(1, cfg["firms"]))
 
     @property
     def effective_productivity(self):
@@ -317,8 +270,6 @@ class Firm(mesa.Agent):
         self._pay_wages_and_tax()
         self._adjust_price()
         self._hiring_decisions()
-        self._demand_elasticity()
-        self._small_firm_squeeze()
         self._annual_wage_adjustment()
         self._bailout_check()
 
@@ -331,7 +282,7 @@ class Firm(mesa.Agent):
     def _collect_revenue(self):
         # Demand noise
         noise = self.model.random.uniform(0.95, 1.05)
-        self.total_revenue = (self.consumer_revenue + self.b2b_revenue) * noise * self.demand_bonus
+        self.total_revenue = (self.consumer_revenue + self.b2b_revenue) * noise
         self.demand = self.total_revenue
         self.revenue_history.append(self.total_revenue)
         if len(self.revenue_history) > 12:
@@ -400,7 +351,7 @@ class Firm(mesa.Agent):
         self.wants_to_fire = False
 
         if self.capacity <= 0:
-            if self.cash > self.wage * 3:
+            if self.cash > self.wage * 3 and len(self.employees) < self.max_employees:
                 self.wants_to_hire = True
             return
 
@@ -414,14 +365,14 @@ class Firm(mesa.Agent):
 
         # GDP emergency brake: freeze firing
         if self.model.gdp_emergency_brake:
-            if smoothed_ratio > S.HIRE_THRESHOLD and self.cash > self.wage * 3:
+            if smoothed_ratio > S.HIRE_THRESHOLD and self.cash > self.wage * 3 and len(self.employees) < self.max_employees:
                 self.wants_to_hire = True
             return
 
-        if smoothed_ratio > S.HIRE_THRESHOLD and self.cash > self.wage * 3:
+        if smoothed_ratio > S.HIRE_THRESHOLD and self.cash > self.wage * 3 and len(self.employees) < self.max_employees:
             self.wants_to_hire = True
-        elif smoothed_ratio < S.FIRE_THRESHOLD and len(self.employees) > 1 and self.model.month > 3:
-            # Fire 1 person max (grace period for first 3 months)
+        elif smoothed_ratio < S.FIRE_THRESHOLD and len(self.employees) > 1 and self.model.month > 6:
+            # Fire 1 person max (grace period for first 6 months)
             self._fire_one()
 
     def _fire_one(self):
@@ -433,35 +384,16 @@ class Firm(mesa.Agent):
         emp.employer = None
         self.employees.remove(emp)
 
-    def _demand_elasticity(self):
-        """Cheaper prices → more demand."""
-        if len(self.revenue_history) >= 12:
-            yoy_price_change = self.price_level - self.price_last_year
-            if yoy_price_change < -0.05:
-                self.demand_bonus = 1 + 0.3 * abs(yoy_price_change)
-            else:
-                self.demand_bonus = 1.0
-        # Update yearly price tracking
-        if self.model.month % 12 == 0:
-            self.price_last_year = self.price_level
-
-    def _small_firm_squeeze(self):
-        """Post-shock: small firms lose share to AI-boosted competitors."""
-        if not self.model.ai_scenario or self.model.post_shock_month <= 0:
-            return
-        sector_firms = self.model.firms_by_sector.get(self.sector, [])
-        if len(sector_firms) < 2:
-            return
-        avg_prod = np.mean([f.productivity for f in sector_firms])
-        if self.productivity < avg_prod * S.SMALL_FIRM_THRESHOLD:
-            self.cash -= self.total_revenue * S.SMALL_FIRM_REVENUE_LOSS
-
     def _annual_wage_adjustment(self):
         if self.model.month % 12 != 0:
             return
-        # Cost-of-living: match inflation
+        # Cost-of-living: match inflation (allow small cuts at high unemployment)
         inflation = self.model.inflation_rate
-        adjustment = 1 + max(0, inflation)  # don't cut wages for deflation
+        if self.model.unemployment_rate > 0.10:
+            # Phillips curve: high unemployment -> wage restraint
+            adjustment = 1 + max(-0.02, inflation * 0.5)
+        else:
+            adjustment = 1 + max(0, inflation)
         self.wage *= adjustment
         for emp in self.employees:
             emp.wage = self.wage * emp.wage_multiplier
@@ -478,7 +410,6 @@ class Firm(mesa.Agent):
             max_bailout = sector_wage_bill * 2
             bailout = min(abs(self.cash) + self.wage * 2, max_bailout)
 
-            # Government budget constraint: only bail out if treasury allows
             gov = self.model.government
             if gov.treasury > bailout:
                 self.cash += bailout
@@ -504,7 +435,7 @@ class Government(mesa.Agent):
         self.unemployment_spent = 0
         self.other_spending = 0
         self.treasury = 50000  # starting funds
-        self.public_employees = []  # managed via government sector firms
+        self.public_employees = []
         self.extended_benefits = False
         self.ubi_active = False
         self.wealth_tax_active = False
@@ -519,9 +450,6 @@ class Government(mesa.Agent):
         self.treasury += amount
 
     def pay_unemployment(self, amount):
-        # Budget constraint: cap deficit spending
-        if self.treasury < 0 and amount > self._monthly_tax_revenue() * 0.10:
-            amount = max(0, self._monthly_tax_revenue() * 0.10)
         self.unemployment_spent += amount
         self.treasury -= amount
 
@@ -529,14 +457,12 @@ class Government(mesa.Agent):
         self.other_spending += amount
         self.treasury -= amount
 
-    def _monthly_tax_revenue(self):
-        return self.income_tax_collected + self.corporate_tax_collected
-
     def step(self):
         self._automatic_stabilizers()
         self._employer_of_last_resort()
         self._retraining_subsidies()
         self._policy_interventions()
+        self._redistribute_surplus()
         self._reset_monthly()
 
     def _automatic_stabilizers(self):
@@ -546,21 +472,26 @@ class Government(mesa.Agent):
         elif unemp < 0.03:
             self.model.income_tax_rate = min(0.35, S.INCOME_TAX_RATE + 0.05)
         else:
-            # Gradually return to baseline
             current = self.model.income_tax_rate
             self.model.income_tax_rate += (S.INCOME_TAX_RATE - current) * 0.1
 
     def _employer_of_last_resort(self):
         if self.model.unemployment_rate <= 0.10:
             return
-        # Direct hire into government firms
+        # Cap government employment at 25% of population
         gov_firms = self.model.firms_by_sector.get("government", [])
         if not gov_firms:
+            return
+        gov_employees = sum(len(f.employees) for f in gov_firms)
+        max_gov = len(self.model.people) // 4
+        if gov_employees >= max_gov:
             return
         unemployed = [p for p in self.model.people if not p.employed]
         hired = 0
         for person in unemployed:
-            if hired >= 2:  # max 2 per month
+            if hired >= 2:
+                break
+            if gov_employees + hired >= max_gov:
                 break
             firm = self.model.random.choice(gov_firms)
             person.employed = True
@@ -614,15 +545,27 @@ class Government(mesa.Agent):
         total_tax = 0
         for p in top_10:
             if p.savings > 0:
-                tax = p.savings * 0.02  # 2% monthly wealth tax
+                tax = p.savings * 0.02
                 p.savings -= tax
                 total_tax += tax
-        # Redistribute as retraining grants
         unemployed = [p for p in self.model.people if not p.employed]
         if unemployed:
             per_person = total_tax / len(unemployed)
             for p in unemployed:
                 p.savings += per_person
+
+    def _redistribute_surplus(self):
+        """Prevent treasury from ballooning — spend surplus on public goods."""
+        # If treasury exceeds 6 months of tax revenue, redistribute via spending
+        monthly_rev = self.income_tax_collected + self.corporate_tax_collected
+        surplus_threshold = monthly_rev * 6
+        if self.treasury > surplus_threshold and surplus_threshold > 0:
+            excess = self.treasury - surplus_threshold
+            # Invest in infrastructure: distribute to firms as B2B demand
+            for firm in self.model.firms:
+                firm.b2b_revenue += excess / len(self.model.firms)
+            self.treasury -= excess
+            self.other_spending += excess
 
     def _reset_monthly(self):
         self.income_tax_collected = 0
