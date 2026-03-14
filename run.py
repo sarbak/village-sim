@@ -12,13 +12,13 @@ from village_sim.model import VillageEconomy
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Village Economy Simulation")
-    parser.add_argument("--years", type=int, default=5, help="Number of years to simulate")
+    parser.add_argument("--years", type=int, default=20, help="Number of years to simulate")
     parser.add_argument("--seed", type=int, default=None, help="Random seed")
     parser.add_argument("--no-plots", action="store_true", help="Skip plot generation")
     parser.add_argument("--output-dir", type=str, default="./output", help="Output directory")
     parser.add_argument("--ai-shock-year", type=int, default=None, help="Year to apply AI shock")
-    parser.add_argument("--ai-scenario", choices=["partial", "full"], default=None,
-                        help="AI automation scenario")
+    parser.add_argument("--ai-scenario", choices=["partial", "full", "strong", "agi"], default=None,
+                        help="AI automation scenario (partial, full, strong, agi)")
     return parser.parse_args()
 
 

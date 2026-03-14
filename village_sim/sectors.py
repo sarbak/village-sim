@@ -42,6 +42,20 @@ CONSUMER_SPENDING_WEIGHTS = {
     "government":    0.10,
 }
 
+# Income elasticity of demand (Engel's law)
+# <1 = necessity (share shrinks as income rises), >1 = luxury (share grows)
+INCOME_ELASTICITY = {
+    "agriculture":   0.3,   # food is a necessity
+    "manufacturing": 0.7,   # durable goods, moderate
+    "retail":        0.9,   # near-unit elastic
+    "healthcare":    1.3,   # spend more on health as income rises
+    "education":     1.4,   # education is a luxury good
+    "finance":       1.5,   # financial services scale with wealth
+    "construction":  1.1,   # housing upgrades
+    "government":    0.5,   # taxes/fees, not very elastic
+    "ai_tech":       1.6,   # early adopters are wealthier
+}
+
 # Tax rates
 INCOME_TAX_RATE = 0.25
 CORPORATE_TAX_RATE = 0.15
@@ -102,9 +116,30 @@ AI_SECTOR_PROFILES = {
         "retail":     {"max_boost": 1.5, "max_displacement": 0.25, "midpoint": 24, "steepness": 0.10},
         "manufacturing": {"max_boost": 1.4, "max_displacement": 0.20, "midpoint": 30, "steepness": 0.10},
     },
+    "strong": {
+        "finance":       {"max_boost": 3.0, "max_displacement": 0.60, "midpoint": 8,  "steepness": 0.22},
+        "education":     {"max_boost": 2.5, "max_displacement": 0.50, "midpoint": 12, "steepness": 0.18},
+        "healthcare":    {"max_boost": 2.8, "max_displacement": 0.45, "midpoint": 16, "steepness": 0.15},
+        "retail":        {"max_boost": 2.2, "max_displacement": 0.40, "midpoint": 20, "steepness": 0.13},
+        "manufacturing": {"max_boost": 2.0, "max_displacement": 0.35, "midpoint": 24, "steepness": 0.12},
+        "construction":  {"max_boost": 1.8, "max_displacement": 0.30, "midpoint": 28, "steepness": 0.10},
+        "agriculture":   {"max_boost": 1.6, "max_displacement": 0.25, "midpoint": 32, "steepness": 0.08},
+        "government":    {"max_boost": 1.5, "max_displacement": 0.20, "midpoint": 36, "steepness": 0.08},
+    },
+    "agi": {
+        "finance":       {"max_boost": 5.0, "max_displacement": 0.85, "midpoint": 6,  "steepness": 0.25},
+        "education":     {"max_boost": 4.0, "max_displacement": 0.80, "midpoint": 8,  "steepness": 0.22},
+        "healthcare":    {"max_boost": 4.5, "max_displacement": 0.75, "midpoint": 10, "steepness": 0.20},
+        "retail":        {"max_boost": 3.5, "max_displacement": 0.80, "midpoint": 12, "steepness": 0.18},
+        "manufacturing": {"max_boost": 4.0, "max_displacement": 0.85, "midpoint": 14, "steepness": 0.18},
+        "construction":  {"max_boost": 3.0, "max_displacement": 0.70, "midpoint": 18, "steepness": 0.15},
+        "agriculture":   {"max_boost": 3.5, "max_displacement": 0.75, "midpoint": 16, "steepness": 0.15},
+        "government":    {"max_boost": 2.5, "max_displacement": 0.60, "midpoint": 24, "steepness": 0.12},
+    },
 }
 AI_NEW_SECTOR_MONTH = 18  # months after shock start when AI/Tech sector spawns
 AI_FULL_CAPTURE_RATE = 0.50  # fraction of new sector jobs AI captures in "full"
+AI_CAPABILITY_GROWTH_RATE = 0.10  # 10% per year compounding capability growth
 
 # Inequality cascade thresholds
 RENT_FRACTION = 0.05  # of avg wage, paid by bottom 50%

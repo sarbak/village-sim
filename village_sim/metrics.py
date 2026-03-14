@@ -119,36 +119,43 @@ def compute_b2b_volume(model):
 def compute_social_stability(model):
     """
     Composite index 0-100 based on:
+    - Unemployment rate (current level)
     - Unemployment duration (avg months unemployed)
     - Inequality trend (Gini change over last 12 months)
     - Real wage growth (wage growth - inflation)
     """
-    # Unemployment duration component (0-33)
+    unemp_rate = model.unemployment_rate
+
+    # Unemployment rate component (0-25)
+    # 0% → 25, 20%+ → 0
+    unemp_rate_score = max(0, 25 * (1 - unemp_rate / 0.20))
+
+    # Unemployment duration component (0-25)
     unemployed = [p for p in model.people if not p.employed]
     if unemployed:
         avg_duration = np.mean([p.months_unemployed for p in unemployed])
     else:
         avg_duration = 0
-    # 0 months → 33, 12+ months → 0
-    unemp_score = max(0, 33 * (1 - avg_duration / 12))
+    # 0 months → 25, 12+ months → 0
+    unemp_duration_score = max(0, 25 * (1 - avg_duration / 12))
 
-    # Inequality trend (0-33)
+    # Inequality trend (0-25)
     if len(model.gini_history) >= 12:
         gini_change = model.gini_history[-1] - model.gini_history[-12]
     elif len(model.gini_history) >= 2:
         gini_change = model.gini_history[-1] - model.gini_history[0]
     else:
         gini_change = 0
-    # Falling or stable Gini → 33, rising by 0.1+ → 0
-    ineq_score = max(0, 33 * (1 - gini_change / 0.1))
+    # Falling or stable Gini → 25, rising by 0.1+ → 0
+    ineq_score = max(0, 25 * (1 - gini_change / 0.1))
 
-    # Real wage growth (0-34)
+    # Real wage growth (0-25)
     if model.month >= 12 and len(model.wage_history) >= 12:
         wage_growth = (model.wage_history[-1] - model.wage_history[-12]) / max(model.wage_history[-12], 1)
         real_growth = wage_growth - model.inflation_rate
     else:
         real_growth = 0
-    # +2% → 34, -5%+ → 0
-    wage_score = max(0, min(34, 34 * (real_growth + 0.05) / 0.07))
+    # +2% → 25, -5%+ → 0
+    wage_score = max(0, min(25, 25 * (real_growth + 0.05) / 0.07))
 
-    return np.clip(unemp_score + ineq_score + wage_score, 0, 100)
+    return np.clip(unemp_rate_score + unemp_duration_score + ineq_score + wage_score, 0, 100)

@@ -23,6 +23,7 @@ class VillageEconomy(mesa.Model):
         self.ai_shock_applied = False
         self.post_shock_month = 0
         self.ai_new_sector_created = False
+        self.ai_capability_multiplier = 1.0  # grows over time, accelerating AI impact
 
         # Tracking
         self.gdp_history = []
@@ -132,6 +133,8 @@ class VillageEconomy(mesa.Model):
 
         if self.ai_shock_applied:
             self.post_shock_month += 1
+            # AI capability grows 10% per year (compounding), representing GPT-4→5→6 jumps
+            self.ai_capability_multiplier *= (1 + S.AI_CAPABILITY_GROWTH_RATE / 12)
             self._gradual_ai_step()
 
     def _update_confidence(self):
@@ -201,9 +204,10 @@ class VillageEconomy(mesa.Model):
             if not firms:
                 continue
 
-            # Gradual productivity boost: base + adoption * (max_boost - 1)
+            # Gradual productivity boost: base + adoption * (max_boost - 1) * capability multiplier
+            effective_boost = profile["max_boost"] * self.ai_capability_multiplier
             target_prod = S.SECTORS[sector_name]["productivity"] * (
-                1.0 + adoption * (profile["max_boost"] - 1.0)
+                1.0 + adoption * (effective_boost - 1.0)
             )
             for firm in firms:
                 # Smoothly ramp productivity toward target
