@@ -289,6 +289,7 @@ class Firm(mesa.Agent):
         self.total_revenue = 0
         self.demand = 0
         self.capacity = 0
+        self.input_costs_paid = 0  # track for value-added GDP
         self.wants_to_hire = False
         self.wants_to_fire = False
         self.months_negative_cash = 0
@@ -342,6 +343,7 @@ class Firm(mesa.Agent):
 
     def _pay_input_costs(self):
         """Pay supplier sectors per I/O matrix."""
+        self.input_costs_paid = 0
         io_row = S.IO_MATRIX.get(self.sector, {})
         for supplier_sector, fraction in io_row.items():
             if fraction <= 0:
@@ -363,6 +365,7 @@ class Firm(mesa.Agent):
                     for sf in supplier_firms:
                         sf.b2b_revenue += per_firm
             self.cash -= cost
+            self.input_costs_paid += cost
 
     def _pay_wages_and_tax(self):
         wage_bill = sum(e.wage * e.effective_productivity for e in self.employees)

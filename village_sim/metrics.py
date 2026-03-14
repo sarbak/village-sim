@@ -4,14 +4,14 @@ import numpy as np
 
 
 def compute_gdp(model):
-    """GDP = sum of firm revenues + government spending."""
-    firm_rev = sum(f.total_revenue for f in model.firms)
+    """GDP = sum of firm value-added (revenue - input costs) + government spending."""
+    value_added = sum(f.total_revenue - f.input_costs_paid for f in model.firms)
     gov_spend = model.government.unemployment_spent + model.government.other_spending
     # Add public employee wages
     gov_firms = model.firms_by_sector.get("government", [])
     for gf in gov_firms:
         gov_spend += sum(e.wage * e.effective_productivity for e in gf.employees)
-    return firm_rev + gov_spend
+    return value_added + gov_spend
 
 
 def compute_unemployment_rate(model):
