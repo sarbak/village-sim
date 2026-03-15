@@ -401,6 +401,14 @@ class Firm(mesa.Agent):
             adjustment = 1 + max(-0.02, inflation * 0.5)
         else:
             adjustment = 1 + max(0, inflation)
+
+        # AI productivity premium: workers in boosted sectors capture some gains
+        if self.ai_boosted:
+            prod_ratio = self.productivity / max(1, self.base_productivity)
+            # Workers capture 30% of productivity gains as higher wages
+            ai_premium = (prod_ratio - 1.0) * 0.30
+            adjustment += max(0, ai_premium * 0.1)  # gradual: 10% of premium per year
+
         self.wage *= adjustment
         for emp in self.employees:
             emp.wage = self.wage * emp.wage_multiplier
