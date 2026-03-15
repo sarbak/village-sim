@@ -72,6 +72,7 @@ LF_CORPORATE_TAX_RATE = 0.05
 # UBI
 UBI_AMOUNT = 500   # $/month per person (modest floor)
 UBI_SURTAX = 0.05  # additional income tax to fund UBI
+UBI_DEBT_CAP = 1_000_000  # max gov debt before UBI starts scaling down
 GOV_SPENDING_FRACTION = 0.60  # fraction of tax revenue spent back into economy (rest covers baseline + reserves)
 GOV_BASELINE_SPENDING_RATE = 0.03  # infrastructure/maintenance as fraction of GDP per month (~36% annualized)
 GOV_MAX_DEFICIT_GDP_RATIO = 3.0   # max deficit as multiple of monthly GDP before austerity
@@ -102,7 +103,8 @@ CONSUMPTION_SAVINGS_FRACTION = 0.05  # can spend up to 5% of savings
 # Caps total sector revenue (consumer + B2B) relative to population
 # People can only eat so much food regardless of how rich the economy gets
 SECTOR_DEMAND_CAP_PER_CAPITA = {
-    "agriculture": 250,  # ~$250/mo food-chain revenue per capita
+    "agriculture": 250,    # ~$250/mo food-chain revenue per capita
+    "construction": 400,   # ~$400/mo housing/infrastructure per capita
 }
 
 # Sector distance: how hard it is to move between sectors

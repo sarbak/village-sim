@@ -56,11 +56,14 @@ def compute_gini(model):
 
 
 def compute_avg_wage(model):
-    """Average wage of employed people."""
-    employed = [p for p in model.people if p.employed]
-    if not employed:
+    """Average income across ALL people (employed wages + UBI + benefits).
+
+    This gives a more realistic picture of purchasing power than
+    just averaging employed wages.
+    """
+    if not model.people:
         return 0
-    return np.mean([p.wage for p in employed])
+    return np.mean([p.income_this_month for p in model.people])
 
 
 def compute_avg_wage_by_sector(model):

@@ -557,11 +557,27 @@ class Government(mesa.Agent):
             hired += 1
 
     def _pay_ubi(self):
-        """Universal Basic Income: pay every person a flat monthly amount."""
-        total_ubi = S.UBI_AMOUNT * len(self.model.people)
+        """Universal Basic Income: pay every person a flat monthly amount.
+
+        Scales down linearly once treasury debt exceeds the cap ($1M):
+        - At -$1M: 100% UBI
+        - At -$1.5M: 0% UBI (fully paused until debt improves)
+        """
+        debt_cap = S.UBI_DEBT_CAP
+        if self.treasury < -debt_cap:
+            # Linear scale from 100% at -1M to 0% at -1.5M
+            headroom = debt_cap * 0.5  # $500K phase-out window
+            overshoot = -self.treasury - debt_cap
+            scale = max(0.0, 1.0 - overshoot / headroom)
+        else:
+            scale = 1.0
+        if scale <= 0:
+            return
+        amount = S.UBI_AMOUNT * scale
+        total_ubi = amount * len(self.model.people)
         for person in self.model.people:
-            person.savings += S.UBI_AMOUNT
-            person.income_this_month += S.UBI_AMOUNT
+            person.savings += amount
+            person.income_this_month += amount
         self.ubi_spent += total_ubi
         self.treasury -= total_ubi
 
