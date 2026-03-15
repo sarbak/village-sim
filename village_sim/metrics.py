@@ -111,6 +111,11 @@ def compute_sector_output(model):
     return output
 
 
+def compute_consumer_spending(model):
+    """Total household consumption spending."""
+    return sum(p.consumption_this_month for p in model.people)
+
+
 def compute_b2b_volume(model):
     """Total inter-industry transaction volume."""
     return sum(f.b2b_revenue for f in model.firms)

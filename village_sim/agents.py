@@ -469,6 +469,8 @@ class Government(mesa.Agent):
         # Monthly finance tracking
         self.bailout_spent = 0
         self.ubi_spent = 0
+        self.hiring_spent = 0  # employer-of-last-resort wage costs
+        self.infrastructure_spent = 0  # baseline infrastructure/procurement
 
     def collect_income_tax(self, amount):
         self.income_tax_collected += amount
@@ -541,6 +543,7 @@ class Government(mesa.Agent):
             person.sector_skill = S.RETRAINING_SKILL_PENALTY
             person.months_in_sector = 0
             firm.employees.append(person)
+            self.hiring_spent += person.wage
             hired += 1
 
     def _pay_ubi(self):
@@ -640,6 +643,7 @@ class Government(mesa.Agent):
         # healthcare, construction, etc.)
         self._distribute_spending(spend_amount)
         self.treasury -= spend_amount
+        self.infrastructure_spent += spend_amount
         self.other_spending += spend_amount
 
     def _distribute_spending(self, amount):
@@ -678,6 +682,8 @@ class Government(mesa.Agent):
             "spending": round(float(spending), 2),
             "unemployment": round(float(self.unemployment_spent), 2),
             "ubi": round(float(self.ubi_spent), 2),
+            "hiring": round(float(self.hiring_spent), 2),
+            "infrastructure": round(float(self.infrastructure_spent), 2),
             "bailouts": round(float(self.bailout_spent), 2),
             "other": round(float(self.other_spending), 2),
             "treasury": round(float(self.treasury), 2),
@@ -690,4 +696,6 @@ class Government(mesa.Agent):
         self.unemployment_spent = 0
         self.bailout_spent = 0
         self.ubi_spent = 0
+        self.hiring_spent = 0
+        self.infrastructure_spent = 0
         self.other_spending = 0

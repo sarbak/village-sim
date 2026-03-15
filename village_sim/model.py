@@ -49,6 +49,7 @@ class VillageEconomy(mesa.Model):
         self.gov_finance_history = []
         self.ai_adoption_history = []
         self.basket_affordability_history = []
+        self.consumer_spending_history = []
         self.gdp_peak = 0
         self.gdp_emergency_brake = False
 
@@ -246,6 +247,7 @@ class VillageEconomy(mesa.Model):
         self.sector_productivity_history.append(metrics.compute_sector_productivity(self))
         self.sector_wage_history.append(metrics.compute_avg_wage_by_sector(self))
         self.savings_rate_history.append(metrics.compute_savings_rate(self))
+        self.consumer_spending_history.append(metrics.compute_consumer_spending(self))
         self.confidence_history.append(self.confidence)
         self.basket_affordability_history.append(metrics.compute_basket_affordability(self))
 
