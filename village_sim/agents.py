@@ -238,7 +238,7 @@ class Firm(mesa.Agent):
         self.wage = cfg["base_wage"]
         self.price_level = 1.0
         self.employees = []
-        self.cash = self.wage * 10  # starting cash
+        self.cash = cfg["base_wage"] * cfg["people"] // max(1, cfg["firms"]) * 6  # 6 months of wage bill
         self.consumer_revenue = 0
         self.b2b_revenue = 0
         self.total_revenue = 0
@@ -414,12 +414,23 @@ class Firm(mesa.Agent):
             emp.wage = self.wage * emp.wage_multiplier
 
     def _bailout_check(self):
+        # Government sector firms are tax-funded, never fail
+        if self.sector == "government":
+            if self.cash < 0:
+                # Government covers its own operations from treasury
+                shortfall = abs(self.cash) + self.wage
+                gov = self.model.government
+                self.cash += shortfall
+                gov.other_spending += shortfall
+                gov.treasury -= shortfall
+            return
+
         if self.cash < 0:
             self.months_negative_cash += 1
         else:
             self.months_negative_cash = 0
 
-        if self.months_negative_cash >= 3:
+        if self.months_negative_cash >= 6:
             # Cap bailout at 2x sector wage bill
             sector_wage_bill = self.wage * max(1, len(self.employees))
             max_bailout = sector_wage_bill * 2
@@ -431,7 +442,7 @@ class Firm(mesa.Agent):
                 gov.bailout_spent += bailout
                 gov.spend(bailout)
                 self.months_negative_cash = 0
-            elif self.months_negative_cash >= 6:
+            elif self.months_negative_cash >= 12:
                 # Firm fails: lay off all employees
                 for emp in list(self.employees):
                     emp.employed = False
@@ -478,10 +489,10 @@ class Government(mesa.Agent):
 
     def step(self):
         self._automatic_stabilizers()
+        self._government_spending()
         self._employer_of_last_resort()
         self._retraining_subsidies()
         self._policy_interventions()
-        self._redistribute_surplus()
         self._reset_monthly()
 
     def _automatic_stabilizers(self):
@@ -573,18 +584,48 @@ class Government(mesa.Agent):
             for p in unemployed:
                 p.savings += per_person
 
-    def _redistribute_surplus(self):
-        """Prevent treasury from ballooning — spend surplus on public goods."""
-        # If treasury exceeds 6 months of tax revenue, redistribute via spending
+    def _government_spending(self):
+        """Government spends tax revenue back into the economy as public procurement.
+
+        In a closed economy, tax revenue must recirculate or firms can never
+        cover their wage bills.  We spend a fixed fraction of this month's
+        revenue on goods/services from the private sector, distributed using
+        the government row of the I/O matrix (infrastructure, education,
+        healthcare, etc.).
+        """
         monthly_rev = self.income_tax_collected + self.corporate_tax_collected
-        surplus_threshold = monthly_rev * 6
-        if self.treasury > surplus_threshold and surplus_threshold > 0:
-            excess = self.treasury - surplus_threshold
-            # Invest in infrastructure: distribute to firms as B2B demand
+        # Spend 85% of revenue as public procurement (keep 15% for reserves)
+        spend_amount = monthly_rev * S.GOV_SPENDING_FRACTION
+        if spend_amount <= 0:
+            return
+
+        # Use government's I/O row to determine spending distribution
+        io_row = S.IO_MATRIX.get("government", {})
+        total_weight = sum(io_row.values())
+        if total_weight <= 0:
+            # Fallback: distribute evenly
+            per_firm = spend_amount / max(1, len(self.model.firms))
             for firm in self.model.firms:
-                firm.b2b_revenue += excess / len(self.model.firms)
-            self.treasury -= excess
-            self.other_spending += excess
+                firm.b2b_revenue += per_firm
+        else:
+            for sector, fraction in io_row.items():
+                if fraction <= 0:
+                    continue
+                sector_spend = spend_amount * (fraction / total_weight)
+                supplier_firms = self.model.firms_by_sector.get(sector, [])
+                if supplier_firms:
+                    total_emp = sum(len(f.employees) for f in supplier_firms)
+                    if total_emp > 0:
+                        for sf in supplier_firms:
+                            share = len(sf.employees) / total_emp
+                            sf.b2b_revenue += sector_spend * share
+                    else:
+                        per_firm = sector_spend / len(supplier_firms)
+                        for sf in supplier_firms:
+                            sf.b2b_revenue += per_firm
+
+        self.treasury -= spend_amount
+        self.other_spending += spend_amount
 
     def get_monthly_snapshot(self):
         """Return this month's government finance data."""

@@ -112,11 +112,14 @@ class VillageEconomy(mesa.Model):
         # Update confidence (mean-reverting random walk)
         self._update_confidence()
 
-        # 1. People receive income and consume → seeds firm revenue
+        # 1. Recycle savings as investment (simulates banking system)
+        self._savings_investment()
+
+        # 2. People receive income and consume → seeds firm revenue
         for person in self.people:
             person.step()
 
-        # 2. Firms process revenue, produce, pay costs, hire/fire
+        # 3. Firms process revenue, produce, pay costs, hire/fire
         for firm in self.firms:
             firm.step()
 
@@ -145,6 +148,32 @@ class VillageEconomy(mesa.Model):
             self.ai_capability_multiplier *= (1 + S.AI_CAPABILITY_GROWTH_RATE / 12)
             self._gradual_ai_step()
             self._record_ai_adoption()
+
+    def _savings_investment(self):
+        """Recycle aggregate savings back into the economy as investment.
+
+        In a real economy, household savings are deposited in banks which
+        lend to firms for capital investment, closing the circular flow.
+        Without this, savings are a permanent leakage that causes deflation.
+        """
+        total_positive_savings = sum(
+            p.savings for p in self.people if p.savings > 0
+        )
+        if total_positive_savings <= 0:
+            return
+
+        # Banks lend a fraction of deposits to firms as investment demand
+        investment = total_positive_savings * S.SAVINGS_INVESTMENT_RATE
+        # Distribute as B2B revenue proportional to firm size
+        total_emp = sum(len(f.employees) for f in self.firms)
+        if total_emp > 0:
+            for firm in self.firms:
+                share = len(firm.employees) / total_emp
+                firm.b2b_revenue += investment * share
+        elif self.firms:
+            per_firm = investment / len(self.firms)
+            for firm in self.firms:
+                firm.b2b_revenue += per_firm
 
     def _update_confidence(self):
         # Mean-reverting random walk

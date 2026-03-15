@@ -1,14 +1,14 @@
 """Sector configuration, I/O matrix, and calibration constants."""
 
 SECTORS = {
-    "agriculture":    {"people": 7,  "firms": 1, "productivity": 3000, "base_wage": 4000},
-    "manufacturing":  {"people": 14, "firms": 2, "productivity": 4500, "base_wage": 5200},
-    "retail":         {"people": 35, "firms": 6, "productivity": 3500, "base_wage": 4200},
-    "healthcare":     {"people": 10, "firms": 3, "productivity": 4000, "base_wage": 5800},
-    "education":      {"people": 7,  "firms": 2, "productivity": 3200, "base_wage": 4500},
-    "finance":        {"people": 8,  "firms": 3, "productivity": 3500, "base_wage": 6500},
-    "government":     {"people": 14, "firms": 1, "productivity": 3500, "base_wage": 5000},
-    "construction":   {"people": 5,  "firms": 2, "productivity": 4000, "base_wage": 5500},
+    "agriculture":    {"people": 8,  "firms": 1, "productivity": 3000, "base_wage": 2500},
+    "manufacturing":  {"people": 14, "firms": 2, "productivity": 4500, "base_wage": 3200},
+    "retail":         {"people": 25, "firms": 3, "productivity": 3500, "base_wage": 2800},
+    "healthcare":     {"people": 12, "firms": 2, "productivity": 4000, "base_wage": 3200},
+    "education":      {"people": 8,  "firms": 2, "productivity": 3200, "base_wage": 2600},
+    "finance":        {"people": 8,  "firms": 2, "productivity": 3500, "base_wage": 3500},
+    "government":     {"people": 15, "firms": 1, "productivity": 3500, "base_wage": 3000},
+    "construction":   {"people": 10, "firms": 2, "productivity": 4000, "base_wage": 3000},
 }
 # Allocations calibrated so initial demand/capacity ≈ 1.0 for each sector.
 # Finance/healthcare had 2x more workers than demand supported, causing
@@ -23,14 +23,14 @@ INITIAL_EMPLOYED = TOTAL_PEOPLE - INITIAL_UNEMPLOYED  # 95
 # Input-output matrix: IO_MATRIX[consumer][supplier] = fraction of revenue spent
 # Rows = consumer sector, Cols = supplier sector
 IO_MATRIX = {
-    "agriculture":   {"agriculture": 0,    "manufacturing": 0.10, "retail": 0.02, "healthcare": 0,    "education": 0,    "finance": 0.05, "government": 0.02, "construction": 0.03},
-    "manufacturing": {"agriculture": 0.15, "manufacturing": 0.10, "retail": 0.03, "healthcare": 0,    "education": 0,    "finance": 0.08, "government": 0.02, "construction": 0.05},
-    "retail":        {"agriculture": 0.08, "manufacturing": 0.15, "retail": 0.05, "healthcare": 0,    "education": 0,    "finance": 0.08, "government": 0.02, "construction": 0.02},
-    "healthcare":    {"agriculture": 0.02, "manufacturing": 0.12, "retail": 0.05, "healthcare": 0.05, "education": 0.03, "finance": 0.10, "government": 0.03, "construction": 0.02},
-    "education":     {"agriculture": 0,    "manufacturing": 0.05, "retail": 0.03, "healthcare": 0,    "education": 0.03, "finance": 0.06, "government": 0.05, "construction": 0.03},
-    "finance":       {"agriculture": 0.01, "manufacturing": 0.03, "retail": 0.05, "healthcare": 0,    "education": 0.02, "finance": 0.08, "government": 0.03, "construction": 0.02},
-    "government":    {"agriculture": 0.02, "manufacturing": 0.08, "retail": 0.10, "healthcare": 0.05, "education": 0.08, "finance": 0.08, "government": 0,    "construction": 0.08},
-    "construction":  {"agriculture": 0.03, "manufacturing": 0.25, "retail": 0.03, "healthcare": 0,    "education": 0,    "finance": 0.06, "government": 0.03, "construction": 0.05},
+    "agriculture":   {"agriculture": 0,    "manufacturing": 0.05, "retail": 0.01, "healthcare": 0,    "education": 0,    "finance": 0.02, "government": 0.01, "construction": 0.01},
+    "manufacturing": {"agriculture": 0.08, "manufacturing": 0.05, "retail": 0.02, "healthcare": 0,    "education": 0,    "finance": 0.03, "government": 0.01, "construction": 0.02},
+    "retail":        {"agriculture": 0.04, "manufacturing": 0.08, "retail": 0.02, "healthcare": 0,    "education": 0,    "finance": 0.03, "government": 0.01, "construction": 0.01},
+    "healthcare":    {"agriculture": 0.01, "manufacturing": 0.06, "retail": 0.02, "healthcare": 0.02, "education": 0.01, "finance": 0.04, "government": 0.01, "construction": 0.01},
+    "education":     {"agriculture": 0,    "manufacturing": 0.02, "retail": 0.02, "healthcare": 0,    "education": 0.01, "finance": 0.03, "government": 0.02, "construction": 0.02},
+    "finance":       {"agriculture": 0,    "manufacturing": 0.01, "retail": 0.02, "healthcare": 0,    "education": 0.01, "finance": 0.03, "government": 0.01, "construction": 0.01},
+    "government":    {"agriculture": 0.01, "manufacturing": 0.04, "retail": 0.05, "healthcare": 0.02, "education": 0.04, "finance": 0.03, "government": 0,    "construction": 0.04},
+    "construction":  {"agriculture": 0.01, "manufacturing": 0.12, "retail": 0.02, "healthcare": 0,    "education": 0,    "finance": 0.03, "government": 0.01, "construction": 0.02},
 }
 
 # Consumer spending weights across sectors (how people split their monthly spend)
@@ -60,8 +60,9 @@ INCOME_ELASTICITY = {
 }
 
 # Tax rates
-INCOME_TAX_RATE = 0.25
+INCOME_TAX_RATE = 0.15
 CORPORATE_TAX_RATE = 0.15
+GOV_SPENDING_FRACTION = 0.85  # fraction of tax revenue spent back into economy
 UNEMPLOYMENT_BENEFIT_RATE = 0.40  # fraction of average wage
 UNEMPLOYMENT_BENEFIT_MONTHS = 6
 
@@ -76,6 +77,7 @@ FIRE_THRESHOLD = 0.85  # demand < 0.85× capacity
 
 # Person constants
 SAVINGS_INTEREST_RATE = 0.003  # 0.3% per month
+SAVINGS_INVESTMENT_RATE = 0.03  # 3% of deposits recycled as firm investment per month
 RETIREMENT_AGE = 65
 NEW_WORKER_AGE = 22
 DEBT_FLOOR = -1000
