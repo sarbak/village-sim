@@ -20,7 +20,8 @@ class Person(mesa.Agent):
         self.savings = self.model.random.uniform(500, 20000)
         self.age = age if age is not None else self.model.random.randint(22, 60)
         self.employer = None  # set during model init
-        self.sector_skill = 1.0  # effective skill in current sector
+        # Skill varies by experience — established workers range 0.7-1.3
+        self.sector_skill = self.model.random.uniform(0.7, 1.3)
         self.months_unemployed = 0
         self.income_this_month = 0
         self.consumption_this_month = 0
@@ -585,33 +586,55 @@ class Government(mesa.Agent):
                 p.savings += per_person
 
     def _government_spending(self):
-        """Government spends tax revenue back into the economy as public procurement.
+        """Government spends on public procurement and infrastructure.
 
-        In a closed economy, tax revenue must recirculate or firms can never
-        cover their wage bills.  We spend a fixed fraction of this month's
-        revenue on goods/services from the private sector, distributed using
-        the government row of the I/O matrix (infrastructure, education,
-        healthcare, etc.).
+        Two components:
+        1. Baseline maintenance/infrastructure — fixed fraction of GDP,
+           independent of tax revenue.  US federal+state spending is ~35%
+           of GDP; we use a smaller share since our model only covers
+           discretionary procurement, not transfer payments (those are
+           handled separately as unemployment/UBI).
+        2. Tax-revenue recycling — most of this month's tax intake is
+           spent back into the private sector so the circular flow closes.
         """
+        # 1. Baseline infrastructure/maintenance spending (~15% of last month's GDP)
+        if self.model.gdp_history:
+            last_gdp = self.model.gdp_history[-1]
+        else:
+            # Estimate GDP from total wages for month 1
+            last_gdp = sum(
+                cfg["people"] * cfg["base_wage"]
+                for cfg in S.SECTORS.values()
+            )
+        baseline_spend = last_gdp * S.GOV_BASELINE_SPENDING_RATE
+
+        # 2. Tax revenue recycling (spend most of this month's revenue)
         monthly_rev = self.income_tax_collected + self.corporate_tax_collected
-        # Spend 85% of revenue as public procurement (keep 15% for reserves)
-        spend_amount = monthly_rev * S.GOV_SPENDING_FRACTION
+        revenue_spend = monthly_rev * S.GOV_SPENDING_FRACTION
+
+        spend_amount = baseline_spend + revenue_spend
         if spend_amount <= 0:
             return
 
-        # Use government's I/O row to determine spending distribution
+        # Distribute using government's I/O row (infrastructure, education,
+        # healthcare, construction, etc.)
+        self._distribute_spending(spend_amount)
+        self.treasury -= spend_amount
+        self.other_spending += spend_amount
+
+    def _distribute_spending(self, amount):
+        """Distribute government spending to sectors via I/O weights."""
         io_row = S.IO_MATRIX.get("government", {})
         total_weight = sum(io_row.values())
         if total_weight <= 0:
-            # Fallback: distribute evenly
-            per_firm = spend_amount / max(1, len(self.model.firms))
+            per_firm = amount / max(1, len(self.model.firms))
             for firm in self.model.firms:
                 firm.b2b_revenue += per_firm
         else:
             for sector, fraction in io_row.items():
                 if fraction <= 0:
                     continue
-                sector_spend = spend_amount * (fraction / total_weight)
+                sector_spend = amount * (fraction / total_weight)
                 supplier_firms = self.model.firms_by_sector.get(sector, [])
                 if supplier_firms:
                     total_emp = sum(len(f.employees) for f in supplier_firms)
@@ -623,9 +646,6 @@ class Government(mesa.Agent):
                         per_firm = sector_spend / len(supplier_firms)
                         for sf in supplier_firms:
                             sf.b2b_revenue += per_firm
-
-        self.treasury -= spend_amount
-        self.other_spending += spend_amount
 
     def get_monthly_snapshot(self):
         """Return this month's government finance data."""

@@ -65,7 +65,8 @@ INCOME_ELASTICITY = {
 # Tax rates
 INCOME_TAX_RATE = 0.15
 CORPORATE_TAX_RATE = 0.15
-GOV_SPENDING_FRACTION = 0.85  # fraction of tax revenue spent back into economy
+GOV_SPENDING_FRACTION = 0.60  # fraction of tax revenue spent back into economy (rest covers baseline + reserves)
+GOV_BASELINE_SPENDING_RATE = 0.03  # infrastructure/maintenance as fraction of GDP per month (~36% annualized)
 UNEMPLOYMENT_BENEFIT_RATE = 0.40  # fraction of average wage
 UNEMPLOYMENT_BENEFIT_MONTHS = 6
 
