@@ -508,26 +508,26 @@ class Government(mesa.Agent):
     def _employer_of_last_resort(self):
         if self.model.unemployment_rate <= 0.10:
             return
-        # Cap government employment at 25% of population
         gov_firms = self.model.firms_by_sector.get("government", [])
         if not gov_firms:
             return
-        gov_employees = sum(len(f.employees) for f in gov_firms)
-        max_gov = len(self.model.people) // 4
-        if gov_employees >= max_gov:
-            return
+        # Hire as long as treasury can cover wages — no arbitrary headcount cap
+        gov_wage = S.SECTORS["government"]["base_wage"]
         unemployed = [p for p in self.model.people if not p.employed]
+        # Scale hiring speed with unemployment severity
+        max_hires = max(1, int(len(unemployed) * 0.10))  # absorb 10% of unemployed per month
         hired = 0
         for person in unemployed:
-            if hired >= 2:
+            if hired >= max_hires:
                 break
-            if gov_employees + hired >= max_gov:
+            # Stop if treasury can't cover 6 months of this hire's wages
+            if self.treasury < gov_wage * 6:
                 break
             firm = self.model.random.choice(gov_firms)
             person.employed = True
             person.employer = firm
             person.sector = "government"
-            person.wage = S.SECTORS["government"]["base_wage"] * person.wage_multiplier
+            person.wage = gov_wage * person.wage_multiplier
             person.sector_skill = S.RETRAINING_SKILL_PENALTY
             person.months_in_sector = 0
             firm.employees.append(person)
