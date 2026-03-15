@@ -432,18 +432,16 @@ class Firm(mesa.Agent):
         else:
             self.months_negative_cash = 0
 
-        if self.months_negative_cash >= 6:
-            # Cap bailout at 2x sector wage bill
-            sector_wage_bill = self.wage * max(1, len(self.employees))
-            max_bailout = sector_wage_bill * 2
-            bailout = min(abs(self.cash) + self.wage * 2, max_bailout)
+        if self.months_negative_cash >= 6 and self.employees:
+            # Gradual bailout: cover 1 month of wage bill to keep firm alive
+            wage_bill = self.wage * len(self.employees)
+            bailout = min(wage_bill, abs(self.cash))
 
             gov = self.model.government
             if gov.treasury > bailout:
                 self.cash += bailout
                 gov.bailout_spent += bailout
                 gov.spend(bailout)
-                self.months_negative_cash = 0
             elif self.months_negative_cash >= 12:
                 # Firm fails: lay off all employees
                 for emp in list(self.employees):
