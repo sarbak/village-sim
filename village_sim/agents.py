@@ -365,6 +365,12 @@ class Firm(mesa.Agent):
         self.wants_to_hire = False
         self.wants_to_fire = False
 
+        # Laissez-faire: government firms don't expand beyond initial headcount
+        if self.model.policy == "laissez_faire" and self.sector == "government":
+            initial = S.SECTORS["government"]["people"]
+            if len(self.employees) >= initial:
+                return
+
         if self.capacity <= 0:
             if self.cash > self.wage * 3:
                 self.wants_to_hire = True
@@ -622,11 +628,16 @@ class Government(mesa.Agent):
                 cfg["people"] * cfg["base_wage"]
                 for cfg in S.SECTORS.values()
             )
-        baseline_spend = last_gdp * S.GOV_BASELINE_SPENDING_RATE
-
-        # 2. Tax revenue recycling
-        monthly_rev = self.income_tax_collected + self.corporate_tax_collected
-        revenue_spend = monthly_rev * S.GOV_SPENDING_FRACTION
+        if self.model.policy == "laissez_faire":
+            # Minimal government: only 1% baseline, 30% revenue recycling
+            baseline_spend = last_gdp * 0.01
+            monthly_rev = self.income_tax_collected + self.corporate_tax_collected
+            revenue_spend = monthly_rev * 0.30
+        else:
+            baseline_spend = last_gdp * S.GOV_BASELINE_SPENDING_RATE
+            # 2. Tax revenue recycling
+            monthly_rev = self.income_tax_collected + self.corporate_tax_collected
+            revenue_spend = monthly_rev * S.GOV_SPENDING_FRACTION
 
         spend_amount = baseline_spend + revenue_spend
 
