@@ -77,13 +77,18 @@ class Person(mesa.Agent):
         else:
             benefit = 0
             avg_wage = self.model.avg_wage
-            if self.months_unemployed < S.UNEMPLOYMENT_BENEFIT_MONTHS:
-                # Months 0-6: full rate (40%)
-                benefit = avg_wage * S.UNEMPLOYMENT_BENEFIT_RATE
-            elif gov.extended_benefits and self.months_unemployed < S.UNEMPLOYMENT_BENEFIT_EXTENDED_MONTHS:
-                # Months 7-18: reduced rate (30%) if extended benefits active
-                benefit = avg_wage * S.UNEMPLOYMENT_BENEFIT_RATE_EXTENDED
-            # After 18mo (or 6mo without extensions): benefits expire
+            if self.model.policy == "laissez_faire":
+                # Laissez-faire: minimal 3-month benefits at reduced rate
+                if self.months_unemployed < 3:
+                    benefit = avg_wage * S.UNEMPLOYMENT_BENEFIT_RATE * 0.5
+            else:
+                if self.months_unemployed < S.UNEMPLOYMENT_BENEFIT_MONTHS:
+                    # Months 0-6: full rate (40%)
+                    benefit = avg_wage * S.UNEMPLOYMENT_BENEFIT_RATE
+                elif gov.extended_benefits and self.months_unemployed < S.UNEMPLOYMENT_BENEFIT_EXTENDED_MONTHS:
+                    # Months 7-18: reduced rate (30%) if extended benefits active
+                    benefit = avg_wage * S.UNEMPLOYMENT_BENEFIT_RATE_EXTENDED
+            # After benefits expire: no income (except UBI if active)
             self.income_this_month = benefit
             gov.pay_unemployment(benefit)
             self.months_unemployed += 1
@@ -463,6 +468,7 @@ class Government(mesa.Agent):
         self.high_unemployment_months = 0
         # Monthly finance tracking
         self.bailout_spent = 0
+        self.ubi_spent = 0
 
     def collect_income_tax(self, amount):
         self.income_tax_collected += amount
@@ -481,11 +487,17 @@ class Government(mesa.Agent):
         self.treasury -= amount
 
     def step(self, finance_history: list | None = None):
-        self._automatic_stabilizers()
+        policy = self.model.policy
+        if policy != "laissez_faire":
+            self._automatic_stabilizers()
         self._government_spending()
-        self._employer_of_last_resort()
-        self._retraining_subsidies()
-        self._policy_interventions()
+        if policy == "gov_hiring":
+            self._employer_of_last_resort()
+        if policy == "ubi":
+            self._pay_ubi()
+        if policy != "laissez_faire":
+            self._retraining_subsidies()
+            self._policy_interventions()
         # Snapshot after all spending/hiring, before counter reset
         if finance_history is not None:
             finance_history.append(self.get_monthly_snapshot())
@@ -493,13 +505,16 @@ class Government(mesa.Agent):
 
     def _automatic_stabilizers(self):
         unemp = self.model.unemployment_rate
+        base_rate = S.INCOME_TAX_RATE
+        if self.model.policy == "ubi":
+            base_rate = S.INCOME_TAX_RATE + S.UBI_SURTAX
         if unemp > 0.08:
-            self.model.income_tax_rate = max(0.15, S.INCOME_TAX_RATE - 0.05)
+            self.model.income_tax_rate = max(base_rate, base_rate - 0.05)
         elif unemp < 0.03:
-            self.model.income_tax_rate = min(0.35, S.INCOME_TAX_RATE + 0.05)
+            self.model.income_tax_rate = min(0.35, base_rate + 0.05)
         else:
             current = self.model.income_tax_rate
-            self.model.income_tax_rate += (S.INCOME_TAX_RATE - current) * 0.1
+            self.model.income_tax_rate += (base_rate - current) * 0.1
 
     def _employer_of_last_resort(self):
         if self.model.unemployment_rate <= S.GOV_HIRE_TRIGGER:
@@ -527,6 +542,15 @@ class Government(mesa.Agent):
             person.months_in_sector = 0
             firm.employees.append(person)
             hired += 1
+
+    def _pay_ubi(self):
+        """Universal Basic Income: pay every person a flat monthly amount."""
+        total_ubi = S.UBI_AMOUNT * len(self.model.people)
+        for person in self.model.people:
+            person.savings += S.UBI_AMOUNT
+            person.income_this_month += S.UBI_AMOUNT
+        self.ubi_spent += total_ubi
+        self.treasury -= total_ubi
 
     def _retraining_subsidies(self):
         if self.model.unemployment_rate <= 0.10:
@@ -646,13 +670,14 @@ class Government(mesa.Agent):
     def get_monthly_snapshot(self):
         """Return this month's government finance data."""
         revenue = self.income_tax_collected + self.corporate_tax_collected
-        spending = self.unemployment_spent + self.bailout_spent + self.other_spending
+        spending = self.unemployment_spent + self.bailout_spent + self.other_spending + self.ubi_spent
         return {
             "revenue": round(float(revenue), 2),
             "income_tax": round(float(self.income_tax_collected), 2),
             "corporate_tax": round(float(self.corporate_tax_collected), 2),
             "spending": round(float(spending), 2),
             "unemployment": round(float(self.unemployment_spent), 2),
+            "ubi": round(float(self.ubi_spent), 2),
             "bailouts": round(float(self.bailout_spent), 2),
             "other": round(float(self.other_spending), 2),
             "treasury": round(float(self.treasury), 2),
@@ -664,4 +689,5 @@ class Government(mesa.Agent):
         self.corporate_tax_collected = 0
         self.unemployment_spent = 0
         self.bailout_spent = 0
+        self.ubi_spent = 0
         self.other_spending = 0

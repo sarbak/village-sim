@@ -11,10 +11,17 @@ from . import metrics
 class VillageEconomy(mesa.Model):
     """Agent-based village economy simulation."""
 
-    def __init__(self, seed=None, ai_shock_year=None, ai_scenario=None):
+    def __init__(self, seed=None, ai_shock_year=None, ai_scenario=None, policy="gov_hiring"):
         super().__init__(seed=seed)
         self.month = 0
-        self.income_tax_rate = S.INCOME_TAX_RATE
+        self.policy = policy  # "gov_hiring" | "ubi" | "laissez_faire"
+        # Set tax rates based on policy
+        if policy == "laissez_faire":
+            self.income_tax_rate = S.LF_INCOME_TAX_RATE
+        elif policy == "ubi":
+            self.income_tax_rate = S.INCOME_TAX_RATE + S.UBI_SURTAX
+        else:
+            self.income_tax_rate = S.INCOME_TAX_RATE
         self.confidence = 1.0
 
         # AI shock config
@@ -41,6 +48,7 @@ class VillageEconomy(mesa.Model):
         self.confidence_history = []
         self.gov_finance_history = []
         self.ai_adoption_history = []
+        self.basket_affordability_history = []
         self.gdp_peak = 0
         self.gdp_emergency_brake = False
 
@@ -239,6 +247,7 @@ class VillageEconomy(mesa.Model):
         self.sector_wage_history.append(metrics.compute_avg_wage_by_sector(self))
         self.savings_rate_history.append(metrics.compute_savings_rate(self))
         self.confidence_history.append(self.confidence)
+        self.basket_affordability_history.append(metrics.compute_basket_affordability(self))
 
     def _ai_adoption_curve(self, months_elapsed, midpoint, steepness):
         """S-curve (logistic) adoption: returns 0→1 over time."""

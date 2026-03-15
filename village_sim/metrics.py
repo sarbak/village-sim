@@ -159,3 +159,66 @@ def compute_social_stability(model):
     wage_score = max(0, min(25, 25 * (real_growth + 0.05) / 0.07))
 
     return np.clip(unemp_rate_score + unemp_duration_score + ineq_score + wage_score, 0, 100)
+
+
+# Consumer basket: monthly cost of a standard set of goods/services
+# Based on consumer spending weights × average sector price × base amount
+# A "basket" represents the minimum monthly spend for a household
+BASKET_COMPOSITION = {
+    "agriculture": 300,    # food
+    "manufacturing": 200,  # clothing, household goods
+    "retail": 400,         # general shopping
+    "healthcare": 250,     # medical + insurance
+    "education": 100,      # supplies, fees
+    "finance": 100,        # banking, insurance
+    "information": 150,    # phone, internet, software
+    "construction": 100,   # rent/maintenance proxy
+    "government": 50,      # fees, taxes, licenses
+}
+BASKET_BASE_COST = sum(BASKET_COMPOSITION.values())  # $1,650/month
+
+
+def compute_basket_cost(model):
+    """Current cost of the consumer basket adjusted for sector price levels."""
+    cost = 0
+    for sector, base_amount in BASKET_COMPOSITION.items():
+        firms = model.firms_by_sector.get(sector, [])
+        if firms:
+            avg_price = np.mean([f.price_level for f in firms])
+        else:
+            avg_price = 1.0
+        cost += base_amount * avg_price
+    return cost
+
+
+def compute_basket_affordability(model):
+    """How many baskets each income quartile can afford per month.
+
+    Returns dict with keys: q1, q2, q3, q4 (bottom to top quartile),
+    each value = number of baskets affordable from monthly income.
+    Also includes basket_cost (current cost of one basket).
+    """
+    basket_cost = compute_basket_cost(model)
+    if basket_cost <= 0:
+        return {"q1": 0, "q2": 0, "q3": 0, "q4": 0, "basket_cost": 0}
+
+    # Use total monthly income (wage + benefits + UBI + savings drawdown)
+    incomes = sorted([p.income_this_month for p in model.people])
+    n = len(incomes)
+    if n == 0:
+        return {"q1": 0, "q2": 0, "q3": 0, "q4": 0, "basket_cost": basket_cost}
+
+    q_size = n // 4
+    quartiles = {
+        "q1": incomes[:q_size],
+        "q2": incomes[q_size:2*q_size],
+        "q3": incomes[2*q_size:3*q_size],
+        "q4": incomes[3*q_size:],
+    }
+
+    result = {"basket_cost": round(float(basket_cost), 2)}
+    for q_name, q_incomes in quartiles.items():
+        avg_income = float(np.mean(q_incomes)) if q_incomes else 0.0
+        result[q_name] = round(avg_income / basket_cost, 2)
+
+    return result
