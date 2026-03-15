@@ -365,8 +365,8 @@ class Firm(mesa.Agent):
         self.wants_to_hire = False
         self.wants_to_fire = False
 
-        # Laissez-faire: government firms don't expand beyond initial headcount
-        if self.model.policy == "laissez_faire" and self.sector == "government":
+        # UBI and laissez-faire: government firms don't expand beyond initial headcount
+        if self.model.policy in ("ubi", "laissez_faire") and self.sector == "government":
             initial = S.SECTORS["government"]["people"]
             if len(self.employees) >= initial:
                 return
@@ -477,6 +477,7 @@ class Government(mesa.Agent):
         self.ubi_spent = 0
         self.hiring_spent = 0  # employer-of-last-resort wage costs
         self.infrastructure_spent = 0  # baseline infrastructure/procurement
+        self.rebate_spent = 0  # laissez-faire tax rebates
 
     def collect_income_tax(self, amount):
         self.income_tax_collected += amount
@@ -503,7 +504,9 @@ class Government(mesa.Agent):
             self._employer_of_last_resort()
         if policy == "ubi":
             self._pay_ubi()
-        if policy != "laissez_faire":
+        if policy == "laissez_faire":
+            self._tax_rebate()
+        else:
             self._retraining_subsidies()
             self._policy_interventions()
         # Snapshot after all spending/hiring, before counter reset
@@ -560,6 +563,27 @@ class Government(mesa.Agent):
             person.income_this_month += S.UBI_AMOUNT
         self.ubi_spent += total_ubi
         self.treasury -= total_ubi
+
+    def _tax_rebate(self):
+        """Laissez-faire: return excess treasury to citizens as tax rebates.
+
+        When treasury exceeds 6 months of GDP, distribute the surplus
+        equally to all citizens. This prevents unrealistic cash hoarding
+        by the government in a low-tax, low-spend regime.
+        """
+        if self.model.gdp_history:
+            threshold = self.model.gdp_history[-1] * 6  # 6 months of GDP
+        else:
+            threshold = 100000
+        if self.treasury <= threshold:
+            return
+        surplus = self.treasury - threshold
+        per_person = surplus / max(1, len(self.model.people))
+        for person in self.model.people:
+            person.savings += per_person
+            person.income_this_month += per_person
+        self.rebate_spent += surplus
+        self.treasury -= surplus
 
     def _retraining_subsidies(self):
         if self.model.unemployment_rate <= 0.10:
@@ -685,7 +709,7 @@ class Government(mesa.Agent):
     def get_monthly_snapshot(self):
         """Return this month's government finance data."""
         revenue = self.income_tax_collected + self.corporate_tax_collected
-        spending = self.unemployment_spent + self.bailout_spent + self.other_spending + self.ubi_spent
+        spending = self.unemployment_spent + self.bailout_spent + self.other_spending + self.ubi_spent + self.rebate_spent
         return {
             "revenue": round(float(revenue), 2),
             "income_tax": round(float(self.income_tax_collected), 2),
@@ -693,6 +717,7 @@ class Government(mesa.Agent):
             "spending": round(float(spending), 2),
             "unemployment": round(float(self.unemployment_spent), 2),
             "ubi": round(float(self.ubi_spent), 2),
+            "rebate": round(float(self.rebate_spent), 2),
             "hiring": round(float(self.hiring_spent), 2),
             "infrastructure": round(float(self.infrastructure_spent), 2),
             "bailouts": round(float(self.bailout_spent), 2),
@@ -709,4 +734,5 @@ class Government(mesa.Agent):
         self.ubi_spent = 0
         self.hiring_spent = 0
         self.infrastructure_spent = 0
+        self.rebate_spent = 0
         self.other_spending = 0
