@@ -67,6 +67,7 @@ INCOME_TAX_RATE = 0.15
 CORPORATE_TAX_RATE = 0.15
 GOV_SPENDING_FRACTION = 0.60  # fraction of tax revenue spent back into economy (rest covers baseline + reserves)
 GOV_BASELINE_SPENDING_RATE = 0.03  # infrastructure/maintenance as fraction of GDP per month (~36% annualized)
+GOV_MAX_DEFICIT_GDP_RATIO = 3.0   # max deficit as multiple of monthly GDP before austerity
 UNEMPLOYMENT_BENEFIT_RATE = 0.40  # fraction of average wage
 UNEMPLOYMENT_BENEFIT_MONTHS = 6
 
@@ -92,8 +93,8 @@ CONSUMPTION_SAVINGS_FRACTION = 0.05  # can spend up to 5% of savings
 # Confidence
 CONFIDENCE_MIN = 0.8
 CONFIDENCE_MAX = 1.2
-CONFIDENCE_MEAN_REVERSION = 0.05
-CONFIDENCE_VOLATILITY = 0.02
+CONFIDENCE_MEAN_REVERSION = 0.10
+CONFIDENCE_VOLATILITY = 0.01
 GINI_CONFIDENCE_THRESHOLD = 0.40
 GINI_CONFIDENCE_PENALTY = 0.01
 

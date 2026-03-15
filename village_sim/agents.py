@@ -14,10 +14,10 @@ class Person(mesa.Agent):
         self.sector = sector
         self.employed = employed
         base_wage = S.SECTORS[sector]["base_wage"] if sector else 0
-        # Wage variation: wider spread for realistic Gini (seniority, skill, role)
-        self.wage_multiplier = self.model.random.lognormvariate(0, 0.35)
+        # Wage variation: moderate spread (seniority, skill, role)
+        self.wage_multiplier = self.model.random.lognormvariate(0, 0.20)
         self.wage = base_wage * self.wage_multiplier
-        self.savings = self.model.random.uniform(500, 20000)
+        self.savings = self.model.random.uniform(500, 8000)
         self.age = age if age is not None else self.model.random.randint(22, 60)
         self.employer = None  # set during model init
         # Skill varies by experience — established workers range 0.7-1.3
@@ -275,7 +275,7 @@ class Firm(mesa.Agent):
         self._pay_wages_and_tax()
         self._adjust_price()
         self._hiring_decisions()
-        self._annual_wage_adjustment()
+        self._quarterly_wage_adjustment()
         self._bailout_check()
 
     def _produce(self):
@@ -376,10 +376,10 @@ class Firm(mesa.Agent):
 
         if smoothed_ratio > S.HIRE_THRESHOLD and self.cash > self.wage * 3 and len(self.employees) < self.max_employees:
             self.wants_to_hire = True
-        elif smoothed_ratio < S.FIRE_THRESHOLD and len(self.employees) > 1 and self.model.month > 12:
+        elif smoothed_ratio < S.FIRE_THRESHOLD and len(self.employees) > 1:
             # Only fire if firm is losing money AND cooldown has elapsed (quarterly)
-            if self.cash < self.wage * len(self.employees) * 2:
-                if self.model.month - self.last_fire_month >= 3:
+            if self.cash < self.wage * len(self.employees) * 3:
+                if self.model.month - self.last_fire_month >= 6:
                     self._fire_one()
                     self.last_fire_month = self.model.month
 
@@ -392,23 +392,24 @@ class Firm(mesa.Agent):
         emp.employer = None
         self.employees.remove(emp)
 
-    def _annual_wage_adjustment(self):
-        if self.model.month % 12 != 0:
+    def _quarterly_wage_adjustment(self):
+        if self.model.month % 3 != 0:
             return
-        # Cost-of-living: match inflation (allow small cuts at high unemployment)
+        # Quarterly cost-of-living: 1/4 of annual inflation adjustment
         inflation = self.model.inflation_rate
         if self.model.unemployment_rate > 0.10:
             # Phillips curve: high unemployment -> wage restraint
-            adjustment = 1 + max(-0.02, inflation * 0.5)
+            quarterly = (1 + max(-0.02, inflation * 0.5)) ** 0.25 - 1
         else:
-            adjustment = 1 + max(0, inflation)
+            quarterly = (1 + max(0, inflation)) ** 0.25 - 1
+
+        adjustment = 1 + quarterly
 
         # AI productivity premium: workers in boosted sectors capture some gains
         if self.ai_boosted:
             prod_ratio = self.productivity / max(1, self.base_productivity)
-            # Workers capture 30% of productivity gains as higher wages
             ai_premium = (prod_ratio - 1.0) * 0.30
-            adjustment += max(0, ai_premium * 0.1)  # gradual: 10% of premium per year
+            adjustment += max(0, ai_premium * 0.025)  # 1/4 of annual 10%
 
         self.wage *= adjustment
         for emp in self.employees:
@@ -597,22 +598,28 @@ class Government(mesa.Agent):
         2. Tax-revenue recycling — most of this month's tax intake is
            spent back into the private sector so the circular flow closes.
         """
-        # 1. Baseline infrastructure/maintenance spending (~15% of last month's GDP)
+        # 1. Baseline infrastructure/maintenance spending (~3% of GDP/month)
         if self.model.gdp_history:
             last_gdp = self.model.gdp_history[-1]
         else:
-            # Estimate GDP from total wages for month 1
             last_gdp = sum(
                 cfg["people"] * cfg["base_wage"]
                 for cfg in S.SECTORS.values()
             )
         baseline_spend = last_gdp * S.GOV_BASELINE_SPENDING_RATE
 
-        # 2. Tax revenue recycling (spend most of this month's revenue)
+        # 2. Tax revenue recycling
         monthly_rev = self.income_tax_collected + self.corporate_tax_collected
         revenue_spend = monthly_rev * S.GOV_SPENDING_FRACTION
 
         spend_amount = baseline_spend + revenue_spend
+
+        # Deficit ceiling: if treasury is deeply negative, scale back spending
+        # Governments can deficit-spend but not without limit
+        max_deficit = last_gdp * S.GOV_MAX_DEFICIT_GDP_RATIO
+        if self.treasury < -max_deficit:
+            # Austerity: only spend tax revenue, skip baseline
+            spend_amount = revenue_spend * 0.5
         if spend_amount <= 0:
             return
 
