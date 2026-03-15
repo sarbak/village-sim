@@ -119,9 +119,12 @@ class Person(mesa.Agent):
             for k in adjusted:
                 adjusted[k] /= total_w
 
-        # Distribute spending across sectors
+        # Distribute spending across sectors (with per-person demand caps)
         for sector_name, weight in adjusted.items():
             amount = budget * weight
+            cap = S.SECTOR_DEMAND_CAP_PER_PERSON.get(sector_name)
+            if cap is not None:
+                amount = min(amount, cap)
             firms_in_sector = self.model.firms_by_sector.get(sector_name, [])
             if firms_in_sector:
                 total_emp = sum(len(f.employees) for f in firms_in_sector)
@@ -167,10 +170,14 @@ class Person(mesa.Agent):
         if not available_jobs:
             return
 
-        # Prefer own sector (2x weight)
+        # Prefer own sector (2x weight), penalize distant sectors
         weights = []
         for firm in available_jobs:
-            w = 2.0 if firm.sector == self.sector else 1.0
+            if firm.sector == self.sector:
+                w = 2.0
+            else:
+                dist = S.get_sector_distance(self.sector, firm.sector)
+                w = max(0.1, 1.0 - S.SECTOR_DISTANCE_PENALTY * dist)
             weights.append(w)
 
         chosen = self.model.random.choices(available_jobs, weights=weights, k=1)[0]
@@ -250,8 +257,12 @@ class Firm(mesa.Agent):
         self.ai_boosted = False
         self.infrastructure_boost = 1.0  # set by model from gov employment
         self.last_fire_month = -99  # cooldown: min 3 months between firings
-        # Max employees: 2x the initial people-per-firm ratio for this sector
-        self.max_employees = max(5, cfg["people"] * 2 // max(1, cfg["firms"]))
+        # Physical capacity limit: land, equipment, facilities
+        # Government has no cap (employer of last resort)
+        if sector == "government":
+            self.max_employees = 999
+        else:
+            self.max_employees = max(3, int(cfg["people"] * 1.25) // max(1, cfg["firms"]))
 
     @property
     def effective_productivity(self):

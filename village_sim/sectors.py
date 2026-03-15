@@ -91,6 +91,41 @@ DEBT_FLOOR = -1000
 RETRAINING_SKILL_PENALTY = 0.5
 RETRAINING_RECOVERY_RATE = 0.04  # per month
 CONSUMPTION_SAVINGS_FRACTION = 0.05  # can spend up to 5% of savings
+# Per-person demand caps: some sectors have natural consumption ceilings
+# (people can only eat so much food, need so much healthcare, etc.)
+# Expressed as max monthly spending per person
+SECTOR_DEMAND_CAP_PER_PERSON = {
+    "agriculture": 300,  # ~$300/mo max food spending per person
+}
+
+# Sector distance: how hard it is to move between sectors
+# Adjacent (distance 1) sectors share transferable skills
+# Far (distance 2) sectors require completely different skill sets
+# Job search weight = max(0.1, 1.0 - SECTOR_DISTANCE_PENALTY * distance)
+_ADJACENT_SECTORS = {
+    # Knowledge/office cluster
+    frozenset(("information", "finance")): 1,
+    frozenset(("finance", "education")): 1,
+    frozenset(("information", "education")): 1,
+    # Physical/hands-on cluster
+    frozenset(("construction", "manufacturing")): 1,
+    frozenset(("agriculture", "construction")): 1,
+    frozenset(("agriculture", "manufacturing")): 1,
+    # People-facing cluster
+    frozenset(("healthcare", "education")): 1,
+    frozenset(("retail", "healthcare")): 1,
+    frozenset(("retail", "education")): 1,
+    # Government is adjacent to all (generic admin/service skills)
+    **{frozenset(("government", s)): 1 for s in SECTOR_NAMES if s != "government"},
+}
+SECTOR_DISTANCE_PENALTY = 0.30  # weight *= (1 - penalty * distance)
+
+
+def get_sector_distance(a: str, b: str) -> int:
+    """Return 0 (same), 1 (adjacent), or 2 (far) between two sectors."""
+    if a == b:
+        return 0
+    return _ADJACENT_SECTORS.get(frozenset((a, b)), 2)
 
 # Confidence
 CONFIDENCE_MIN = 0.8
