@@ -65,13 +65,13 @@ INCOME_ELASTICITY = {
 # Tax rates
 INCOME_TAX_RATE = 0.15
 CORPORATE_TAX_RATE = 0.15
-# Laissez-faire: lower taxes, no active stabilizers
-LF_INCOME_TAX_RATE = 0.10
-LF_CORPORATE_TAX_RATE = 0.10
+# Laissez-faire: minimal taxes, no active stabilizers
+LF_INCOME_TAX_RATE = 0.05
+LF_CORPORATE_TAX_RATE = 0.05
 
 # UBI
-UBI_AMOUNT = 1000  # $/month per person
-UBI_SURTAX = 0.10  # additional income tax to fund UBI
+UBI_AMOUNT = 500   # $/month per person (modest floor)
+UBI_SURTAX = 0.05  # additional income tax to fund UBI
 GOV_SPENDING_FRACTION = 0.60  # fraction of tax revenue spent back into economy (rest covers baseline + reserves)
 GOV_BASELINE_SPENDING_RATE = 0.03  # infrastructure/maintenance as fraction of GDP per month (~36% annualized)
 GOV_MAX_DEFICIT_GDP_RATIO = 3.0   # max deficit as multiple of monthly GDP before austerity

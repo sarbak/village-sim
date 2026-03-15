@@ -342,7 +342,8 @@ class Firm(mesa.Agent):
         # Corporate tax on profit
         profit = self.total_revenue - wage_bill
         if profit > 0:
-            tax = profit * S.CORPORATE_TAX_RATE
+            corp_rate = S.LF_CORPORATE_TAX_RATE if self.model.policy == "laissez_faire" else S.CORPORATE_TAX_RATE
+            tax = profit * corp_rate
             self.model.government.collect_corporate_tax(tax)
             self.cash -= tax
 
