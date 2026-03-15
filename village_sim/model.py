@@ -22,7 +22,6 @@ class VillageEconomy(mesa.Model):
         self.ai_scenario = ai_scenario
         self.ai_shock_applied = False
         self.post_shock_month = 0
-        self.ai_new_sector_created = False
         self.ai_capability_multiplier = 1.0  # grows over time, accelerating AI impact
 
         # Tracking
@@ -283,14 +282,10 @@ class VillageEconomy(mesa.Model):
                         emp.sector_skill = S.RETRAINING_SKILL_PENALTY
                         firm.employees.remove(emp)
 
-        # New AI/Tech Services sector spawns at month 18
-        if t >= S.AI_NEW_SECTOR_MONTH and not self.ai_new_sector_created:
-            self._create_ai_sector()
-
-        # In full scenario: AI captures new hiring in AI sector
-        if self.ai_scenario == "full" and self.ai_new_sector_created:
-            ai_firms = self.firms_by_sector.get("ai_tech", [])
-            for firm in ai_firms:
+        # In full scenario: AI captures some new hiring in information sector
+        if self.ai_scenario == "full":
+            info_firms = self.firms_by_sector.get("information", [])
+            for firm in info_firms:
                 if firm.wants_to_hire and self.random.random() < S.AI_FULL_CAPTURE_RATE:
                     firm.wants_to_hire = False
 
@@ -305,37 +300,6 @@ class VillageEconomy(mesa.Model):
         # Also record capability multiplier
         adoption["_capability"] = round(self.ai_capability_multiplier, 4)
         self.ai_adoption_history.append(adoption)
-
-    def _create_ai_sector(self):
-        """Spawn new AI/Tech Services sector."""
-        self.ai_new_sector_created = True
-        S.SECTORS["ai_tech"] = {
-            "people": 0, "firms": 2,
-            "productivity": 7000, "base_wage": 6000
-        }
-        S.SECTOR_NAMES.append("ai_tech")
-        S.CONSUMER_SPENDING_WEIGHTS["ai_tech"] = 0.05
-        # Slightly reduce other weights to keep sum ~1
-        for k in S.CONSUMER_SPENDING_WEIGHTS:
-            if k != "ai_tech":
-                S.CONSUMER_SPENDING_WEIGHTS[k] *= 0.95
-
-        # I/O: AI tech sells to all sectors
-        S.IO_MATRIX["ai_tech"] = {s: 0.02 for s in S.SECTOR_NAMES}
-        S.IO_MATRIX["ai_tech"]["ai_tech"] = 0.05
-        for s in S.SECTOR_NAMES:
-            if s != "ai_tech":
-                S.IO_MATRIX[s]["ai_tech"] = 0.05
-
-        # Create firms
-        ai_firms = []
-        for i in range(2):
-            firm = Firm(self, "ai_tech", firm_index=i)
-            firm.productivity = 7000
-            firm.ai_boosted = True
-            ai_firms.append(firm)
-            self.firms.append(firm)
-        self.firms_by_sector["ai_tech"] = ai_firms
 
     def get_annual_summary(self, year):
         """Return dict summarizing the year's metrics."""

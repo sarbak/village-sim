@@ -2,13 +2,14 @@
 
 SECTORS = {
     "agriculture":    {"people": 8,  "firms": 1, "productivity": 3000, "base_wage": 2500},
-    "manufacturing":  {"people": 14, "firms": 2, "productivity": 4500, "base_wage": 3200},
-    "retail":         {"people": 25, "firms": 3, "productivity": 3500, "base_wage": 2800},
-    "healthcare":     {"people": 12, "firms": 2, "productivity": 4000, "base_wage": 3200},
-    "education":      {"people": 8,  "firms": 2, "productivity": 3200, "base_wage": 2600},
-    "finance":        {"people": 8,  "firms": 2, "productivity": 3500, "base_wage": 3500},
+    "manufacturing":  {"people": 12, "firms": 2, "productivity": 4500, "base_wage": 3200},
+    "retail":         {"people": 22, "firms": 3, "productivity": 3500, "base_wage": 2800},
+    "healthcare":     {"people": 10, "firms": 2, "productivity": 4000, "base_wage": 3200},
+    "education":      {"people": 7,  "firms": 2, "productivity": 3200, "base_wage": 2600},
+    "finance":        {"people": 6,  "firms": 2, "productivity": 3500, "base_wage": 3500},
+    "information":    {"people": 8,  "firms": 2, "productivity": 4500, "base_wage": 4000},
     "government":     {"people": 15, "firms": 1, "productivity": 3500, "base_wage": 3000},
-    "construction":   {"people": 10, "firms": 2, "productivity": 4000, "base_wage": 3000},
+    "construction":   {"people": 12, "firms": 2, "productivity": 4000, "base_wage": 3000},
 }
 # Allocations calibrated so initial demand/capacity ≈ 1.0 for each sector.
 # Finance/healthcare had 2x more workers than demand supported, causing
@@ -23,24 +24,26 @@ INITIAL_EMPLOYED = TOTAL_PEOPLE - INITIAL_UNEMPLOYED  # 95
 # Input-output matrix: IO_MATRIX[consumer][supplier] = fraction of revenue spent
 # Rows = consumer sector, Cols = supplier sector
 IO_MATRIX = {
-    "agriculture":   {"agriculture": 0,    "manufacturing": 0.05, "retail": 0.01, "healthcare": 0,    "education": 0,    "finance": 0.02, "government": 0.01, "construction": 0.01},
-    "manufacturing": {"agriculture": 0.08, "manufacturing": 0.05, "retail": 0.02, "healthcare": 0,    "education": 0,    "finance": 0.03, "government": 0.01, "construction": 0.02},
-    "retail":        {"agriculture": 0.04, "manufacturing": 0.08, "retail": 0.02, "healthcare": 0,    "education": 0,    "finance": 0.03, "government": 0.01, "construction": 0.01},
-    "healthcare":    {"agriculture": 0.01, "manufacturing": 0.06, "retail": 0.02, "healthcare": 0.02, "education": 0.01, "finance": 0.04, "government": 0.01, "construction": 0.01},
-    "education":     {"agriculture": 0,    "manufacturing": 0.02, "retail": 0.02, "healthcare": 0,    "education": 0.01, "finance": 0.03, "government": 0.02, "construction": 0.02},
-    "finance":       {"agriculture": 0,    "manufacturing": 0.01, "retail": 0.02, "healthcare": 0,    "education": 0.01, "finance": 0.03, "government": 0.01, "construction": 0.01},
-    "government":    {"agriculture": 0.01, "manufacturing": 0.04, "retail": 0.05, "healthcare": 0.02, "education": 0.04, "finance": 0.03, "government": 0,    "construction": 0.04},
-    "construction":  {"agriculture": 0.01, "manufacturing": 0.12, "retail": 0.02, "healthcare": 0,    "education": 0,    "finance": 0.03, "government": 0.01, "construction": 0.02},
+    "agriculture":   {"agriculture": 0,    "manufacturing": 0.05, "retail": 0.01, "healthcare": 0,    "education": 0,    "finance": 0.02, "information": 0.02, "government": 0.01, "construction": 0.01},
+    "manufacturing": {"agriculture": 0.08, "manufacturing": 0.05, "retail": 0.02, "healthcare": 0,    "education": 0,    "finance": 0.03, "information": 0.04, "government": 0.01, "construction": 0.02},
+    "retail":        {"agriculture": 0.04, "manufacturing": 0.08, "retail": 0.02, "healthcare": 0,    "education": 0,    "finance": 0.03, "information": 0.03, "government": 0.01, "construction": 0.01},
+    "healthcare":    {"agriculture": 0.01, "manufacturing": 0.06, "retail": 0.02, "healthcare": 0.02, "education": 0.01, "finance": 0.04, "information": 0.04, "government": 0.01, "construction": 0.01},
+    "education":     {"agriculture": 0,    "manufacturing": 0.02, "retail": 0.02, "healthcare": 0,    "education": 0.01, "finance": 0.03, "information": 0.03, "government": 0.02, "construction": 0.02},
+    "finance":       {"agriculture": 0,    "manufacturing": 0.01, "retail": 0.02, "healthcare": 0,    "education": 0.01, "finance": 0.03, "information": 0.05, "government": 0.01, "construction": 0.01},
+    "information":   {"agriculture": 0,    "manufacturing": 0.02, "retail": 0.01, "healthcare": 0,    "education": 0.01, "finance": 0.03, "information": 0.05, "government": 0.01, "construction": 0.01},
+    "government":    {"agriculture": 0.01, "manufacturing": 0.04, "retail": 0.05, "healthcare": 0.02, "education": 0.04, "finance": 0.03, "information": 0.05, "government": 0,    "construction": 0.04},
+    "construction":  {"agriculture": 0.01, "manufacturing": 0.12, "retail": 0.02, "healthcare": 0,    "education": 0,    "finance": 0.03, "information": 0.02, "government": 0.01, "construction": 0.02},
 }
 
 # Consumer spending weights across sectors (how people split their monthly spend)
 CONSUMER_SPENDING_WEIGHTS = {
     "agriculture":   0.10,
-    "manufacturing": 0.12,
-    "retail":        0.30,
-    "healthcare":    0.15,
-    "education":     0.08,
-    "finance":       0.10,
+    "manufacturing": 0.10,
+    "retail":        0.28,
+    "healthcare":    0.14,
+    "education":     0.07,
+    "finance":       0.08,
+    "information":   0.08,
     "construction":  0.05,
     "government":    0.10,
 }
@@ -54,9 +57,9 @@ INCOME_ELASTICITY = {
     "healthcare":    1.3,   # spend more on health as income rises
     "education":     1.4,   # education is a luxury good
     "finance":       1.5,   # financial services scale with wealth
+    "information":   1.6,   # tech/software scales with wealth
     "construction":  1.1,   # housing upgrades
     "government":    0.5,   # taxes/fees, not very elastic
-    "ai_tech":       1.6,   # early adopters are wealthier
 }
 
 # Tax rates
@@ -108,20 +111,23 @@ PRODUCTIVITY_PENALTY_CRITICAL = 0.10
 # steepness = how sharp the S-curve is (higher = faster transition)
 AI_SECTOR_PROFILES = {
     "partial": {
-        "finance":    {"max_boost": 1.8, "max_displacement": 0.30, "midpoint": 12, "steepness": 0.15},
-        "education":  {"max_boost": 1.5, "max_displacement": 0.25, "midpoint": 18, "steepness": 0.12},
-        "healthcare": {"max_boost": 1.6, "max_displacement": 0.20, "midpoint": 24, "steepness": 0.10},
-        "retail":     {"max_boost": 1.3, "max_displacement": 0.15, "midpoint": 30, "steepness": 0.08},
+        "information": {"max_boost": 2.5, "max_displacement": 0.20, "midpoint": 8,  "steepness": 0.18},
+        "finance":     {"max_boost": 1.8, "max_displacement": 0.30, "midpoint": 12, "steepness": 0.15},
+        "education":   {"max_boost": 1.5, "max_displacement": 0.25, "midpoint": 18, "steepness": 0.12},
+        "healthcare":  {"max_boost": 1.6, "max_displacement": 0.20, "midpoint": 24, "steepness": 0.10},
+        "retail":      {"max_boost": 1.3, "max_displacement": 0.15, "midpoint": 30, "steepness": 0.08},
         "manufacturing": {"max_boost": 1.2, "max_displacement": 0.10, "midpoint": 36, "steepness": 0.08},
     },
     "full": {
-        "finance":    {"max_boost": 2.0, "max_displacement": 0.40, "midpoint": 10, "steepness": 0.18},
-        "education":  {"max_boost": 1.7, "max_displacement": 0.35, "midpoint": 14, "steepness": 0.15},
-        "healthcare": {"max_boost": 1.8, "max_displacement": 0.30, "midpoint": 20, "steepness": 0.12},
-        "retail":     {"max_boost": 1.5, "max_displacement": 0.25, "midpoint": 24, "steepness": 0.10},
+        "information": {"max_boost": 3.0, "max_displacement": 0.15, "midpoint": 6,  "steepness": 0.20},
+        "finance":     {"max_boost": 2.0, "max_displacement": 0.40, "midpoint": 10, "steepness": 0.18},
+        "education":   {"max_boost": 1.7, "max_displacement": 0.35, "midpoint": 14, "steepness": 0.15},
+        "healthcare":  {"max_boost": 1.8, "max_displacement": 0.30, "midpoint": 20, "steepness": 0.12},
+        "retail":      {"max_boost": 1.5, "max_displacement": 0.25, "midpoint": 24, "steepness": 0.10},
         "manufacturing": {"max_boost": 1.4, "max_displacement": 0.20, "midpoint": 30, "steepness": 0.10},
     },
     "strong": {
+        "information":   {"max_boost": 5.0, "max_displacement": 0.25, "midpoint": 4,  "steepness": 0.25},
         "finance":       {"max_boost": 3.0, "max_displacement": 0.60, "midpoint": 8,  "steepness": 0.22},
         "education":     {"max_boost": 2.5, "max_displacement": 0.50, "midpoint": 12, "steepness": 0.18},
         "healthcare":    {"max_boost": 2.8, "max_displacement": 0.45, "midpoint": 16, "steepness": 0.15},
@@ -132,6 +138,7 @@ AI_SECTOR_PROFILES = {
         "government":    {"max_boost": 1.5, "max_displacement": 0.20, "midpoint": 36, "steepness": 0.08},
     },
     "agi": {
+        "information":   {"max_boost": 8.0, "max_displacement": 0.50, "midpoint": 3,  "steepness": 0.30},
         "finance":       {"max_boost": 5.0, "max_displacement": 0.85, "midpoint": 6,  "steepness": 0.25},
         "education":     {"max_boost": 4.0, "max_displacement": 0.80, "midpoint": 8,  "steepness": 0.22},
         "healthcare":    {"max_boost": 4.5, "max_displacement": 0.75, "midpoint": 10, "steepness": 0.20},
@@ -142,8 +149,7 @@ AI_SECTOR_PROFILES = {
         "government":    {"max_boost": 2.5, "max_displacement": 0.60, "midpoint": 24, "steepness": 0.12},
     },
 }
-AI_NEW_SECTOR_MONTH = 18  # months after shock start when AI/Tech sector spawns
-AI_FULL_CAPTURE_RATE = 0.50  # fraction of new sector jobs AI captures in "full"
+AI_FULL_CAPTURE_RATE = 0.50  # fraction of information sector hiring AI captures in "full"
 AI_CAPABILITY_GROWTH_RATE = 0.10  # 10% per year compounding capability growth
 
 # Policy intervention thresholds
