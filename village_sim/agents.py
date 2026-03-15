@@ -18,7 +18,7 @@ class Person(mesa.Agent):
         self.wage_multiplier = self.model.random.lognormvariate(0, 0.20)
         self.wage = base_wage * self.wage_multiplier
         self.savings = self.model.random.uniform(500, 8000)
-        self.age = age if age is not None else self.model.random.randint(22, 60)
+        self.age = age if age is not None else self.model.random.randint(20, 45)
         self.employer = None  # set during model init
         # Skill varies by experience — established workers range 0.7-1.3
         self.sector_skill = self.model.random.uniform(0.7, 1.3)
@@ -213,22 +213,8 @@ class Person(mesa.Agent):
             recovery = S.RETRAINING_RECOVERY_RATE + self.retraining_bonus
             self.sector_skill = min(1.0, self.sector_skill + recovery)
 
-        if self.age >= S.RETIREMENT_AGE:
-            self._retire()
-
-    def _retire(self):
-        if self.employed and self.employer:
-            self.employer.employees.remove(self)
-        # Replace with new worker
-        self.age = S.NEW_WORKER_AGE
-        self.savings = self.model.random.uniform(500, 2000)
-        self.sector_skill = 0.7  # new worker, not fully skilled
-        self.wage_multiplier = self.model.random.lognormvariate(0, 0.35)
-        self.months_in_sector = 0
-        self.tenure_months = 0
-        self.months_unemployed = 0
-        self.employed = False
-        self.employer = None
+        # No retirement/death — population is fixed at 100 for simplicity
+        # (we don't model births either, so this keeps things consistent)
 
 
 class Firm(mesa.Agent):
@@ -295,7 +281,8 @@ class Firm(mesa.Agent):
         # Per-capita demand cap: total sector revenue can't exceed cap * population
         cap = S.SECTOR_DEMAND_CAP_PER_CAPITA.get(self.sector)
         if cap is not None:
-            max_revenue = cap * len(self.model.people)
+            # Use initial population as reference (not current, which fluctuates with retirement)
+            max_revenue = cap * S.TOTAL_PEOPLE
             # Scale by this firm's share of sector employment
             sector_firms = self.model.firms_by_sector.get(self.sector, [self])
             total_sector_emp = sum(len(f.employees) for f in sector_firms) or 1

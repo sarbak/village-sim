@@ -103,8 +103,8 @@ CONSUMPTION_SAVINGS_FRACTION = 0.05  # can spend up to 5% of savings
 # Caps total sector revenue (consumer + B2B) relative to population
 # People can only eat so much food regardless of how rich the economy gets
 SECTOR_DEMAND_CAP_PER_CAPITA = {
-    "agriculture": 250,    # ~$250/mo food-chain revenue per capita
-    "construction": 400,   # ~$400/mo housing/infrastructure per capita
+    "agriculture": 350,    # ~$350/mo food-chain revenue per capita
+    "construction": 500,   # ~$500/mo housing/infrastructure per capita
 }
 
 # Sector distance: how hard it is to move between sectors
@@ -199,6 +199,7 @@ AI_SECTOR_PROFILES = {
 }
 AI_FULL_CAPTURE_RATE = 0.50  # fraction of information sector hiring AI captures in "full"
 AI_CAPABILITY_GROWTH_RATE = 0.10  # 10% per year compounding capability growth
+AI_CAPABILITY_CAP = 5.0  # max multiplier (prevents runaway productivity emptying sectors)
 
 # Policy intervention thresholds
 POLICY_UNEMPLOYMENT_TRIGGER = 0.12

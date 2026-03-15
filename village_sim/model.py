@@ -154,7 +154,11 @@ class VillageEconomy(mesa.Model):
         if self.ai_shock_applied:
             self.post_shock_month += 1
             # AI capability grows 10% per year (compounding), representing GPT-4→5→6 jumps
-            self.ai_capability_multiplier *= (1 + S.AI_CAPABILITY_GROWTH_RATE / 12)
+            # Capped at 5x to prevent runaway productivity that empties sectors
+            self.ai_capability_multiplier = min(
+                S.AI_CAPABILITY_CAP,
+                self.ai_capability_multiplier * (1 + S.AI_CAPABILITY_GROWTH_RATE / 12),
+            )
             self._gradual_ai_step()
             self._record_ai_adoption()
 
