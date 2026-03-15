@@ -40,6 +40,8 @@ class VillageEconomy(mesa.Model):
         self.sector_wage_history = []
         self.savings_rate_history = []
         self.confidence_history = []
+        self.gov_finance_history = []
+        self.ai_adoption_history = []
         self.gdp_peak = 0
         self.gdp_emergency_brake = False
 
@@ -118,7 +120,10 @@ class VillageEconomy(mesa.Model):
         for firm in self.firms:
             firm.step()
 
-        # 3. Government step
+        # 3. Capture gov finance snapshot (before reset)
+        self.gov_finance_history.append(self.government.get_monthly_snapshot())
+
+        # 4. Government step (resets counters)
         self.government.step()
 
         # Compute metrics
@@ -131,11 +136,15 @@ class VillageEconomy(mesa.Model):
             self.ai_scenario = self.ai_scenario
             self.post_shock_month = 0
 
+        if not self.ai_shock_applied:
+            self.ai_adoption_history.append({})
+
         if self.ai_shock_applied:
             self.post_shock_month += 1
             # AI capability grows 10% per year (compounding), representing GPT-4→5→6 jumps
             self.ai_capability_multiplier *= (1 + S.AI_CAPABILITY_GROWTH_RATE / 12)
             self._gradual_ai_step()
+            self._record_ai_adoption()
 
     def _update_confidence(self):
         # Mean-reverting random walk
@@ -255,6 +264,18 @@ class VillageEconomy(mesa.Model):
             for firm in ai_firms:
                 if firm.wants_to_hire and self.random.random() < S.AI_FULL_CAPTURE_RATE:
                     firm.wants_to_hire = False
+
+    def _record_ai_adoption(self):
+        """Record current AI adoption level per sector."""
+        profiles = S.AI_SECTOR_PROFILES.get(self.ai_scenario, {})
+        t = self.post_shock_month
+        adoption = {}
+        for sector_name, profile in profiles.items():
+            level = self._ai_adoption_curve(t, profile["midpoint"], profile["steepness"])
+            adoption[sector_name] = round(level, 4)
+        # Also record capability multiplier
+        adoption["_capability"] = round(self.ai_capability_multiplier, 4)
+        self.ai_adoption_history.append(adoption)
 
     def _create_ai_sector(self):
         """Spawn new AI/Tech Services sector."""

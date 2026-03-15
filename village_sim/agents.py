@@ -73,6 +73,8 @@ class Person(mesa.Agent):
             # UBI if active
             if gov.ubi_active:
                 net += S.UBI_AMOUNT
+                gov.ubi_spent += S.UBI_AMOUNT
+                gov.treasury -= S.UBI_AMOUNT
             self.income_this_month = net
             self.months_unemployed = 0
         else:
@@ -85,6 +87,7 @@ class Person(mesa.Agent):
                 benefit = avg_wage * S.UNEMPLOYMENT_BENEFIT_RATE
             if gov.ubi_active:
                 benefit += S.UBI_AMOUNT
+                gov.ubi_spent += S.UBI_AMOUNT
             self.income_this_month = benefit
             gov.pay_unemployment(benefit)
             self.months_unemployed += 1
@@ -417,6 +420,7 @@ class Firm(mesa.Agent):
             gov = self.model.government
             if gov.treasury > bailout:
                 self.cash += bailout
+                gov.bailout_spent += bailout
                 gov.spend(bailout)
                 self.months_negative_cash = 0
             elif self.months_negative_cash >= 6:
@@ -444,6 +448,9 @@ class Government(mesa.Agent):
         self.ubi_active = False
         self.wealth_tax_active = False
         self.high_unemployment_months = 0
+        # Monthly finance tracking
+        self.ubi_spent = 0
+        self.bailout_spent = 0
 
     def collect_income_tax(self, amount):
         self.income_tax_collected += amount
@@ -571,8 +578,27 @@ class Government(mesa.Agent):
             self.treasury -= excess
             self.other_spending += excess
 
+    def get_monthly_snapshot(self):
+        """Return this month's government finance data."""
+        revenue = self.income_tax_collected + self.corporate_tax_collected
+        spending = self.unemployment_spent + self.ubi_spent + self.bailout_spent + self.other_spending
+        return {
+            "revenue": round(float(revenue), 2),
+            "income_tax": round(float(self.income_tax_collected), 2),
+            "corporate_tax": round(float(self.corporate_tax_collected), 2),
+            "spending": round(float(spending), 2),
+            "unemployment": round(float(self.unemployment_spent), 2),
+            "ubi": round(float(self.ubi_spent), 2),
+            "bailouts": round(float(self.bailout_spent), 2),
+            "other": round(float(self.other_spending), 2),
+            "treasury": round(float(self.treasury), 2),
+            "deficit": round(float(spending - revenue), 2),
+        }
+
     def _reset_monthly(self):
         self.income_tax_collected = 0
         self.corporate_tax_collected = 0
         self.unemployment_spent = 0
+        self.ubi_spent = 0
+        self.bailout_spent = 0
         self.other_spending = 0
