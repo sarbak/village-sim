@@ -68,8 +68,10 @@ CORPORATE_TAX_RATE = 0.15
 GOV_SPENDING_FRACTION = 0.60  # fraction of tax revenue spent back into economy (rest covers baseline + reserves)
 GOV_BASELINE_SPENDING_RATE = 0.03  # infrastructure/maintenance as fraction of GDP per month (~36% annualized)
 GOV_MAX_DEFICIT_GDP_RATIO = 3.0   # max deficit as multiple of monthly GDP before austerity
-UNEMPLOYMENT_BENEFIT_RATE = 0.40  # fraction of average wage
+UNEMPLOYMENT_BENEFIT_RATE = 0.40  # fraction of average wage (months 0-6)
 UNEMPLOYMENT_BENEFIT_MONTHS = 6
+UNEMPLOYMENT_BENEFIT_EXTENDED_MONTHS = 18  # extended duration (up from 12)
+UNEMPLOYMENT_BENEFIT_RATE_EXTENDED = 0.30  # reduced rate for months 7-18
 
 # Price constraints
 PRICE_MIN = 0.5
@@ -157,6 +159,19 @@ AI_CAPABILITY_GROWTH_RATE = 0.10  # 10% per year compounding capability growth
 # Policy intervention thresholds
 POLICY_UNEMPLOYMENT_TRIGGER = 0.12
 POLICY_TRIGGER_MONTHS = 6
-UBI_AMOUNT = 1500
-UBI_SURTAX = 0.10
 WEALTH_TAX_GINI_TRIGGER = 0.50
+
+# Government employer-of-last-resort (aggressive hiring)
+GOV_HIRE_TRIGGER = 0.08        # trigger at 8% unemployment (down from 10%)
+GOV_HIRE_RATE = 0.15           # absorb 15% of unemployed/month (up from 10%)
+GOV_HIRE_RESERVE_MONTHS = 3    # only need 3 months of wage reserves (down from 6)
+
+# Infrastructure multiplier: gov workers boost these sectors' productivity
+GOV_INFRASTRUCTURE_TARGETS = {
+    "construction":  {"max_boost": 1.20, "sensitivity": 1.5},  # roads, permits
+    "healthcare":    {"max_boost": 1.15, "sensitivity": 1.2},  # public health
+    "education":     {"max_boost": 1.15, "sensitivity": 1.2},  # schools
+    "agriculture":   {"max_boost": 1.10, "sensitivity": 1.0},  # extension services
+    "manufacturing": {"max_boost": 1.05, "sensitivity": 0.8},  # regulation, standards
+}
+GOV_BASELINE_EMPLOYMENT = 15  # initial gov sector headcount

@@ -49,6 +49,7 @@ class VillageEconomy(mesa.Model):
 
         # Initial metrics
         self.avg_wage = metrics.compute_avg_wage(self)
+        self.avg_savings = np.mean([p.savings for p in self.people]) if self.people else 5000
         self.unemployment_rate = S.INITIAL_UNEMPLOYED / S.TOTAL_PEOPLE
         self.inflation_rate = 0
         self.gini = 0.30
@@ -128,6 +129,9 @@ class VillageEconomy(mesa.Model):
         # 4. Government step (resets counters)
         self.government.step()
 
+        # 5. Infrastructure multiplier: gov workers boost target sectors
+        self._apply_infrastructure_multiplier()
+
         # Compute metrics
         self._update_metrics()
 
@@ -186,6 +190,19 @@ class VillageEconomy(mesa.Model):
 
         self.confidence = np.clip(self.confidence, S.CONFIDENCE_MIN, S.CONFIDENCE_MAX)
 
+    def _apply_infrastructure_multiplier(self):
+        """Gov workers boost productivity of target sectors."""
+        gov_employees = sum(
+            len(f.employees) for f in self.firms_by_sector.get("government", [])
+        )
+        ratio = gov_employees / max(1, S.GOV_BASELINE_EMPLOYMENT)
+
+        for sector, cfg in S.GOV_INFRASTRUCTURE_TARGETS.items():
+            # Diminishing returns: 1 + (max_boost - 1) * (1 - e^(-sensitivity * ratio))
+            boost = 1.0 + (cfg["max_boost"] - 1.0) * (1 - np.exp(-cfg["sensitivity"] * ratio))
+            for firm in self.firms_by_sector.get(sector, []):
+                firm.infrastructure_boost = boost
+
     def _update_metrics(self):
         gdp = metrics.compute_gdp(self)
         self.gdp_history.append(gdp)
@@ -210,6 +227,8 @@ class VillageEconomy(mesa.Model):
 
         self.avg_wage = metrics.compute_avg_wage(self)
         self.wage_history.append(self.avg_wage)
+
+        self.avg_savings = np.mean([p.savings for p in self.people]) if self.people else 5000
 
         self.social_stability_index = metrics.compute_social_stability(self)
         self.social_stability_history.append(self.social_stability_index)

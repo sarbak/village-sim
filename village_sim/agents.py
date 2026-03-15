@@ -37,10 +37,11 @@ class Person(mesa.Agent):
 
     @property
     def propensity_to_consume(self):
-        # Poor spend more (0.70-0.95 based on savings relative to avg)
-        avg_savings = 5000
+        # Poor spend more (0.80-0.95 based on savings relative to population avg)
+        # Floor of 0.80 reflects that wealthier people spend on bigger things
+        avg_savings = max(5000, self.model.avg_savings)
         ratio = self.savings / max(avg_savings, 1)
-        return np.clip(0.95 - 0.25 * ratio, 0.70, 0.95)
+        return np.clip(0.95 - 0.15 * ratio, 0.80, 0.95)
 
     def step(self):
         self._receive_income()
@@ -71,24 +72,18 @@ class Person(mesa.Agent):
             tax = gross * self.model.income_tax_rate
             gov.collect_income_tax(tax)
             net = gross - tax
-            # UBI if active
-            if gov.ubi_active:
-                net += S.UBI_AMOUNT
-                gov.ubi_spent += S.UBI_AMOUNT
-                gov.treasury -= S.UBI_AMOUNT
             self.income_this_month = net
             self.months_unemployed = 0
         else:
             benefit = 0
-            benefit_months = S.UNEMPLOYMENT_BENEFIT_MONTHS
-            if gov.extended_benefits:
-                benefit_months = 12
-            if self.months_unemployed < benefit_months:
-                avg_wage = self.model.avg_wage
+            avg_wage = self.model.avg_wage
+            if self.months_unemployed < S.UNEMPLOYMENT_BENEFIT_MONTHS:
+                # Months 0-6: full rate (40%)
                 benefit = avg_wage * S.UNEMPLOYMENT_BENEFIT_RATE
-            if gov.ubi_active:
-                benefit += S.UBI_AMOUNT
-                gov.ubi_spent += S.UBI_AMOUNT
+            elif gov.extended_benefits and self.months_unemployed < S.UNEMPLOYMENT_BENEFIT_EXTENDED_MONTHS:
+                # Months 7-18: reduced rate (30%) if extended benefits active
+                benefit = avg_wage * S.UNEMPLOYMENT_BENEFIT_RATE_EXTENDED
+            # After 18mo (or 6mo without extensions): benefits expire
             self.income_this_month = benefit
             gov.pay_unemployment(benefit)
             self.months_unemployed += 1
@@ -253,6 +248,7 @@ class Firm(mesa.Agent):
         self.revenue_history = []
         self.demand_history = []  # 3-month rolling demand/capacity ratio
         self.ai_boosted = False
+        self.infrastructure_boost = 1.0  # set by model from gov employment
         self.last_fire_month = -99  # cooldown: min 3 months between firings
         # Max employees: 2x the initial people-per-firm ratio for this sector
         self.max_employees = max(5, cfg["people"] * 2 // max(1, cfg["firms"]))
@@ -282,7 +278,7 @@ class Firm(mesa.Agent):
         avg_skill = 1.0
         if self.employees:
             avg_skill = np.mean([e.effective_productivity for e in self.employees])
-        self.capacity = len(self.employees) * self.effective_productivity * avg_skill * self.price_level
+        self.capacity = len(self.employees) * self.effective_productivity * avg_skill * self.price_level * self.infrastructure_boost
 
     def _collect_revenue(self):
         # Demand noise
@@ -330,9 +326,6 @@ class Firm(mesa.Agent):
         profit = self.total_revenue - wage_bill
         if profit > 0:
             tax = profit * S.CORPORATE_TAX_RATE
-            # AI surtax for UBI funding
-            if self.model.government.ubi_active and self.ai_boosted:
-                tax += profit * S.UBI_SURTAX
             self.model.government.collect_corporate_tax(tax)
             self.cash -= tax
 
@@ -432,24 +425,14 @@ class Firm(mesa.Agent):
         else:
             self.months_negative_cash = 0
 
-        if self.months_negative_cash >= 6 and self.employees:
-            # Gradual bailout: cover 1 month of wage bill to keep firm alive
-            wage_bill = self.wage * len(self.employees)
-            bailout = min(wage_bill, abs(self.cash))
-
-            gov = self.model.government
-            if gov.treasury > bailout:
-                self.cash += bailout
-                gov.bailout_spent += bailout
-                gov.spend(bailout)
-            elif self.months_negative_cash >= 12:
-                # Firm fails: lay off all employees
-                for emp in list(self.employees):
-                    emp.employed = False
-                    emp.employer = None
-                self.employees.clear()
-                self.cash = 0
-                self.months_negative_cash = 0
+        # Firm bankruptcy: if negative cash for 12 months, it fails
+        if self.months_negative_cash >= 12 and self.employees:
+            for emp in list(self.employees):
+                emp.employed = False
+                emp.employer = None
+            self.employees.clear()
+            self.cash = 0
+            self.months_negative_cash = 0
 
 
 class Government(mesa.Agent):
@@ -464,11 +447,9 @@ class Government(mesa.Agent):
         self.treasury = 50000  # starting funds
         self.public_employees = []
         self.extended_benefits = False
-        self.ubi_active = False
         self.wealth_tax_active = False
         self.high_unemployment_months = 0
         # Monthly finance tracking
-        self.ubi_spent = 0
         self.bailout_spent = 0
 
     def collect_income_tax(self, amount):
@@ -506,22 +487,21 @@ class Government(mesa.Agent):
             self.model.income_tax_rate += (S.INCOME_TAX_RATE - current) * 0.1
 
     def _employer_of_last_resort(self):
-        if self.model.unemployment_rate <= 0.10:
+        if self.model.unemployment_rate <= S.GOV_HIRE_TRIGGER:
             return
         gov_firms = self.model.firms_by_sector.get("government", [])
         if not gov_firms:
             return
-        # Hire as long as treasury can cover wages — no arbitrary headcount cap
         gov_wage = S.SECTORS["government"]["base_wage"]
         unemployed = [p for p in self.model.people if not p.employed]
-        # Scale hiring speed with unemployment severity
-        max_hires = max(1, int(len(unemployed) * 0.10))  # absorb 10% of unemployed per month
+        # Aggressive hiring: absorb 15% of unemployed per month
+        max_hires = max(1, int(len(unemployed) * S.GOV_HIRE_RATE))
         hired = 0
         for person in unemployed:
             if hired >= max_hires:
                 break
-            # Stop if treasury can't cover 6 months of this hire's wages
-            if self.treasury < gov_wage * 6:
+            # Stop if treasury can't cover 3 months of this hire's wages
+            if self.treasury < gov_wage * S.GOV_HIRE_RESERVE_MONTHS:
                 break
             firm = self.model.random.choice(gov_firms)
             person.employed = True
@@ -559,11 +539,7 @@ class Government(mesa.Agent):
         if self.high_unemployment_months >= S.POLICY_TRIGGER_MONTHS:
             self.extended_benefits = True
 
-        # Phase 2: UBI
-        if self.high_unemployment_months >= S.POLICY_TRIGGER_MONTHS * 2:
-            self.ubi_active = True
-
-        # Phase 3: Wealth tax
+        # Phase 2: Wealth tax
         if self.model.gini > S.WEALTH_TAX_GINI_TRIGGER:
             self.wealth_tax_active = True
             self._apply_wealth_tax()
@@ -655,14 +631,13 @@ class Government(mesa.Agent):
     def get_monthly_snapshot(self):
         """Return this month's government finance data."""
         revenue = self.income_tax_collected + self.corporate_tax_collected
-        spending = self.unemployment_spent + self.ubi_spent + self.bailout_spent + self.other_spending
+        spending = self.unemployment_spent + self.bailout_spent + self.other_spending
         return {
             "revenue": round(float(revenue), 2),
             "income_tax": round(float(self.income_tax_collected), 2),
             "corporate_tax": round(float(self.corporate_tax_collected), 2),
             "spending": round(float(spending), 2),
             "unemployment": round(float(self.unemployment_spent), 2),
-            "ubi": round(float(self.ubi_spent), 2),
             "bailouts": round(float(self.bailout_spent), 2),
             "other": round(float(self.other_spending), 2),
             "treasury": round(float(self.treasury), 2),
@@ -673,6 +648,5 @@ class Government(mesa.Agent):
         self.income_tax_collected = 0
         self.corporate_tax_collected = 0
         self.unemployment_spent = 0
-        self.ubi_spent = 0
         self.bailout_spent = 0
         self.other_spending = 0
