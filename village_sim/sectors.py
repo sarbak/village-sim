@@ -91,11 +91,11 @@ DEBT_FLOOR = -1000
 RETRAINING_SKILL_PENALTY = 0.5
 RETRAINING_RECOVERY_RATE = 0.04  # per month
 CONSUMPTION_SAVINGS_FRACTION = 0.05  # can spend up to 5% of savings
-# Per-person demand caps: some sectors have natural consumption ceilings
-# (people can only eat so much food, need so much healthcare, etc.)
-# Expressed as max monthly spending per person
-SECTOR_DEMAND_CAP_PER_PERSON = {
-    "agriculture": 300,  # ~$300/mo max food spending per person
+# Per-capita demand caps: sectors with natural consumption ceilings
+# Caps total sector revenue (consumer + B2B) relative to population
+# People can only eat so much food regardless of how rich the economy gets
+SECTOR_DEMAND_CAP_PER_CAPITA = {
+    "agriculture": 250,  # ~$250/mo food-chain revenue per capita
 }
 
 # Sector distance: how hard it is to move between sectors

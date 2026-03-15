@@ -119,12 +119,10 @@ class Person(mesa.Agent):
             for k in adjusted:
                 adjusted[k] /= total_w
 
-        # Distribute spending across sectors (with per-person demand caps)
+        # Distribute spending across sectors
         for sector_name, weight in adjusted.items():
             amount = budget * weight
-            cap = S.SECTOR_DEMAND_CAP_PER_PERSON.get(sector_name)
-            if cap is not None:
-                amount = min(amount, cap)
+            amount = min(amount, S.SECTOR_DEMAND_CAP_PER_CAPITA.get(sector_name, amount))
             firms_in_sector = self.model.firms_by_sector.get(sector_name, [])
             if firms_in_sector:
                 total_emp = sum(len(f.employees) for f in firms_in_sector)
@@ -257,12 +255,6 @@ class Firm(mesa.Agent):
         self.ai_boosted = False
         self.infrastructure_boost = 1.0  # set by model from gov employment
         self.last_fire_month = -99  # cooldown: min 3 months between firings
-        # Physical capacity limit: land, equipment, facilities
-        # Government has no cap (employer of last resort)
-        if sector == "government":
-            self.max_employees = 999
-        else:
-            self.max_employees = max(3, int(cfg["people"] * 1.25) // max(1, cfg["firms"]))
 
     @property
     def effective_productivity(self):
@@ -295,6 +287,15 @@ class Firm(mesa.Agent):
         # Demand noise
         noise = self.model.random.uniform(0.95, 1.05)
         self.total_revenue = (self.consumer_revenue + self.b2b_revenue) * noise
+        # Per-capita demand cap: total sector revenue can't exceed cap * population
+        cap = S.SECTOR_DEMAND_CAP_PER_CAPITA.get(self.sector)
+        if cap is not None:
+            max_revenue = cap * len(self.model.people)
+            # Scale by this firm's share of sector employment
+            sector_firms = self.model.firms_by_sector.get(self.sector, [self])
+            total_sector_emp = sum(len(f.employees) for f in sector_firms) or 1
+            firm_share = len(self.employees) / total_sector_emp
+            self.total_revenue = min(self.total_revenue, max_revenue * firm_share)
         self.demand = self.total_revenue
         self.revenue_history.append(self.total_revenue)
         if len(self.revenue_history) > 12:
@@ -360,7 +361,7 @@ class Firm(mesa.Agent):
         self.wants_to_fire = False
 
         if self.capacity <= 0:
-            if self.cash > self.wage * 3 and len(self.employees) < self.max_employees:
+            if self.cash > self.wage * 3:
                 self.wants_to_hire = True
             return
 
@@ -374,11 +375,11 @@ class Firm(mesa.Agent):
 
         # GDP emergency brake: freeze firing
         if self.model.gdp_emergency_brake:
-            if smoothed_ratio > S.HIRE_THRESHOLD and self.cash > self.wage * 3 and len(self.employees) < self.max_employees:
+            if smoothed_ratio > S.HIRE_THRESHOLD and self.cash > self.wage * 3:
                 self.wants_to_hire = True
             return
 
-        if smoothed_ratio > S.HIRE_THRESHOLD and self.cash > self.wage * 3 and len(self.employees) < self.max_employees:
+        if smoothed_ratio > S.HIRE_THRESHOLD and self.cash > self.wage * 3:
             self.wants_to_hire = True
         elif smoothed_ratio < S.FIRE_THRESHOLD and len(self.employees) > 1:
             # Only fire if firm is losing money AND cooldown has elapsed (quarterly)
