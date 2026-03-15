@@ -468,12 +468,15 @@ class Government(mesa.Agent):
         self.other_spending += amount
         self.treasury -= amount
 
-    def step(self):
+    def step(self, finance_history: list | None = None):
         self._automatic_stabilizers()
         self._government_spending()
         self._employer_of_last_resort()
         self._retraining_subsidies()
         self._policy_interventions()
+        # Snapshot after all spending/hiring, before counter reset
+        if finance_history is not None:
+            finance_history.append(self.get_monthly_snapshot())
         self._reset_monthly()
 
     def _automatic_stabilizers(self):

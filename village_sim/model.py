@@ -123,11 +123,8 @@ class VillageEconomy(mesa.Model):
         for firm in self.firms:
             firm.step()
 
-        # 3. Capture gov finance snapshot (before reset)
-        self.gov_finance_history.append(self.government.get_monthly_snapshot())
-
-        # 4. Government step (resets counters)
-        self.government.step()
+        # 4. Government step (spending, hiring, stabilizers, snapshot, then reset)
+        self.government.step(self.gov_finance_history)
 
         # 5. Infrastructure multiplier: gov workers boost target sectors
         self._apply_infrastructure_multiplier()
