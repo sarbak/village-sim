@@ -96,8 +96,8 @@ SAVINGS_INVESTMENT_RATE = 0.03  # 3% of deposits recycled as firm investment per
 RETIREMENT_AGE = 65
 NEW_WORKER_AGE = 22
 DEBT_FLOOR = -1000
-RETRAINING_SKILL_PENALTY = 0.5
-RETRAINING_RECOVERY_RATE = 0.04  # per month
+RETRAINING_SKILL_PENALTY = 0.70   # was 0.50 — calibrated to Heckman (15-25% wage loss, not 50%)
+RETRAINING_RECOVERY_RATE = 0.06   # was 0.04 — recovery in ~5 months to baseline, not 12+
 CONSUMPTION_SAVINGS_FRACTION = 0.05  # can spend up to 5% of savings
 # Per-capita demand caps: sectors with natural consumption ceilings
 # Caps total sector revenue (consumer + B2B) relative to population

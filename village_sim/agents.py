@@ -17,7 +17,8 @@ class Person(mesa.Agent):
         # Wage variation: moderate spread (seniority, skill, role)
         self.wage_multiplier = self.model.random.lognormvariate(0, 0.20)
         self.wage = base_wage * self.wage_multiplier
-        self.savings = self.model.random.uniform(500, 8000)
+        # Lognormal savings: median ~$3600, long right tail → initial Gini ~0.33
+        self.savings = min(20000, self.model.random.lognormvariate(8.2, 0.6))
         self.age = age if age is not None else self.model.random.randint(20, 45)
         self.employer = None  # set during model init
         # Skill varies by experience — established workers range 0.7-1.3
