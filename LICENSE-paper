@@ -1,0 +1,21 @@
+The paper draft (paper/paper_draft.md), figures, tables, accompanying
+documentation (METHODOLOGY.md, FINDINGS.md, LITERATURE_REVIEW.md,
+STRATEGIES.md), and simulation output data (paper/paper_results.json)
+are licensed under the
+
+    Creative Commons Attribution 4.0 International License (CC BY 4.0)
+    https://creativecommons.org/licenses/by/4.0/
+
+You are free to share and adapt these materials for any purpose, including
+commercially, provided you give appropriate credit (cite the paper), provide a
+link to the license, and indicate if changes were made.
+
+Source code under the MIT License (see LICENSE) is not covered by this
+notice; code and non-code components carry their respective licenses.
+
+Recommended citation:
+
+    Sarbak, E. (2026). Policy Dominance Under AI Labor Displacement: An
+    Agent-Based Comparison of Job Guarantee, Universal Basic Income, and
+    Laissez-Faire in a Closed Village Economy. Working paper.
+    github.com/sarbak/village-sim

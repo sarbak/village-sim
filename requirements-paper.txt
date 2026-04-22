@@ -1,0 +1,18 @@
+# Pinned versions used to produce paper/paper_results.json.
+# Python 3.13.13 on macOS Darwin 24.5.0.
+#
+# Install with:
+#   python3.13 -m venv venv
+#   source venv/bin/activate
+#   pip install -r requirements-paper.txt
+#
+# To reproduce figures/tables, then run:
+#   python paper/paper_batch.py --seeds 30 --workers 8
+#   python paper/summarize.py
+
+mesa==3.5.0
+numpy==2.4.3
+pandas==2.3.3
+matplotlib==3.10.7
+networkx==3.5
+scipy==1.17.1

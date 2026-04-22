@@ -1,6 +1,43 @@
 # Village Economy Simulation
 
-An agent-based model (ABM) of a 100-person, 9-sector village economy that simulates the impact of AI automation under three policy responses. Built with [Mesa](https://mesa.readthedocs.io/) (Python) and visualized with Next.js + Recharts.
+An agent-based model (ABM) of a 100-person, 9-sector village economy that simulates the impact of AI automation under three policy responses (job guarantee / UBI / laissez-faire). Built with [Mesa](https://mesa.readthedocs.io/) (Python) and visualized with Next.js + Recharts.
+
+**Companion paper:** [`paper/paper_draft.md`](paper/paper_draft.md) — *Policy Dominance Under AI Labor Displacement: An Agent-Based Comparison of Job Guarantee, Universal Basic Income, and Laissez-Faire in a Closed Village Economy* (working paper, prepared for submission to JASSS).
+
+## License
+
+- **Code** is released under the **MIT License** (see [`LICENSE`](LICENSE)).
+- **Paper, figures, tables, documentation, and simulation output data** are released under **CC BY 4.0** (see [`LICENSE-paper`](LICENSE-paper)).
+
+## Reproducing the paper
+
+The paper's numbers come from 360 simulations (3 policies × 4 AI severity scenarios × 30 seeds, 20 years each) with bit-for-bit reproducibility from fixed seeds.
+
+```bash
+# Pinned environment (Python 3.13; confirm `python3.13 --version`)
+python3.13 -m venv venv
+source venv/bin/activate
+pip install -r requirements-paper.txt
+
+# Regenerate paper/paper_results.json (~45s on 8 cores)
+python paper/paper_batch.py --seeds 30 --workers 8
+
+# Print all summary tables + pairwise Welch t-tests (what's in the paper)
+python paper/summarize.py
+```
+
+The committed `paper/paper_results.json` was produced under the exact pins above. If your output differs, open an issue — it's either a dependency drift or a bug.
+
+## Citation
+
+If you use this model or paper, please cite:
+
+```
+Sarbak, E. (2026). Policy Dominance Under AI Labor Displacement:
+An Agent-Based Comparison of Job Guarantee, Universal Basic Income,
+and Laissez-Faire in a Closed Village Economy. Working paper.
+https://github.com/sarbak/village-sim
+```
 
 ## Quick Start
 
